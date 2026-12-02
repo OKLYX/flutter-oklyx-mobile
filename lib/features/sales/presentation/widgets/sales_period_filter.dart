@@ -19,6 +19,9 @@ class SalesPeriodFilter extends StatelessWidget {
   final void Function(String from, String to) onChanged;
   final List<Widget> extra;
 
+  /// Word before the range on the chip — 「판매일」 on the sales tabs.
+  final String axisLabel;
+
   const SalesPeriodFilter({
     required this.from,
     required this.to,
@@ -26,6 +29,7 @@ class SalesPeriodFilter extends StatelessWidget {
     required this.onChanged,
     super.key,
     this.extra = const [],
+    this.axisLabel = '판매일',
   });
 
   /// Option value of 「기간 고르기…」.
@@ -42,7 +46,7 @@ class SalesPeriodFilter extends StatelessWidget {
       runSpacing: 8,
       children: [
         AppFilterChip<int>(
-          label: '판매일 ${formatDateRange(from, to)}',
+          label: '$axisLabel ${formatDateRange(from, to)}',
           value: presetIndex == -1 ? _custom : presetIndex,
           options: [
             for (var i = 0; i < kSalesPeriodPresets.length; i++)
