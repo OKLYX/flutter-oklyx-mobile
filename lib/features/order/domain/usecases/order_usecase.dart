@@ -131,6 +131,15 @@ class OrderUseCase {
     return repository.approveElevenstCancel(requestId);
   }
 
+  /// Extra parcel invoices kept only in our system (FEATURE_2611_35 D14).
+  Future<Either<Failure, Unit>> addExtraParcels(
+          int orderShipmentId, List<String> invoiceNumbers) =>
+      repository.addExtraParcels(orderShipmentId, invoiceNumbers);
+
+  /// Deletes one extra parcel invoice (FEATURE_2611_35 D19 · D22).
+  Future<Either<Failure, Unit>> deleteParcel(int parcelId) =>
+      repository.deleteParcel(parcelId);
+
   /// [취소 거부] — carrier · invoice · date sent 'yyyy-MM-dd' (D38).
   Future<Either<Failure, Unit>> rejectElevenstCancel(
     int requestId, {

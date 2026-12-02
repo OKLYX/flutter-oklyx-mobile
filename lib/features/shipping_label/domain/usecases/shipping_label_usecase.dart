@@ -50,6 +50,7 @@ class ShippingLabelUseCase {
     required String invoiceNumber,
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
+    List<String> extraInvoiceNumbers = const [],
   }) =>
       repository.confirmManualShipment(
         orderItemId: orderItemId,
@@ -57,6 +58,7 @@ class ShippingLabelUseCase {
         invoiceNumber: invoiceNumber,
         elevenst: elevenst,
         lotteonRecords: lotteonRecords,
+        extraInvoiceNumbers: extraInvoiceNumbers,
       );
 
   /// 「내부 상품준비중」 접수시트(FEATURE_2609_75 / D26).
@@ -104,11 +106,13 @@ class ShippingLabelUseCase {
     int orderShipmentId, {
     required String deliveryCompanyCode,
     required String invoiceNumber,
+    List<String>? extraInvoiceNumbers,
   }) =>
       repository.changeReservedInvoice(
         orderShipmentId,
         deliveryCompanyCode: deliveryCompanyCode,
         invoiceNumber: invoiceNumber,
+        extraInvoiceNumbers: extraInvoiceNumbers,
       );
 
   /// 저장된 송장으로 [예약 발송]·[지금 발송](D18) — 발송처리 다이얼로그의 저장된 송장 모드가 부른다.

@@ -84,6 +84,12 @@ class OrderDetailParcel {
   /// Only for 「포장 완료」, otherwise empty (D37) — merged per product.
   final List<OrderDetailParcelItem> items;
 
+  /// The shipment bundle this invoice belongs to (FEATURE_2611_35 R17).
+  final int orderShipmentId;
+
+  /// True = the invoice sent to the market (FEATURE_2611_35 D27).
+  final bool representative;
+
   const OrderDetailParcel({
     required this.parcelId,
     required this.invoiceNumber,
@@ -94,7 +100,12 @@ class OrderDetailParcel {
     this.boxName,
     this.boxPackageId,
     this.items = const [],
+    this.orderShipmentId = 0,
+    this.representative = false,
   });
+
+  /// 「구분」 row text (FEATURE_2611_35 R16).
+  String get kindLabel => representative ? '대표 송장' : '나머지 상자 송장';
 
   /// Status words of the chips (D25 · D29).
   String get statusLabel => switch (status) {

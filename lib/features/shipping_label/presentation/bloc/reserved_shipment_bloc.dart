@@ -51,6 +51,7 @@ class ReservedShipmentBloc
               e.invoice.orderShipmentId,
               deliveryCompanyCode: e.deliveryCompanyCode,
               invoiceNumber: e.invoiceNumber,
+              extraInvoiceNumbers: e.extraInvoiceNumbers,
             )));
   }
 

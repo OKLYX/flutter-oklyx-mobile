@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:flutter_oklyn_mobile/core/utils/invoice_lines.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/bloc/manual_shipment_bloc.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/bloc/manual_shipment_event.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/bloc/manual_shipment_state.dart';
@@ -14,6 +15,7 @@ import '../../domain/entities/order_item.dart';
 import '../bloc/elevenst_order_action_bloc.dart';
 import '../bloc/elevenst_order_action_event.dart';
 import '../bloc/elevenst_order_action_state.dart';
+import 'extra_invoice_field.dart';
 import 'order_next_step_card.dart';
 
 /// Today + [days] as 'yyyy-MM-dd' in KST — 11st reads every date in KST (D32).
@@ -382,6 +384,8 @@ class _ElevenstSplitShipmentSectionState
   static const int _maxSplits = 10;
 
   final TextEditingController _invoiceController = TextEditingController();
+  // Partial form only — the split form has no extras (FEATURE_2611_35 D12).
+  final TextEditingController _extraController = TextEditingController();
   final List<TextEditingController> _rowInvoices = [];
   final List<TextEditingController> _rowQuantities = [];
   final Set<int> _checked = {};
@@ -407,6 +411,7 @@ class _ElevenstSplitShipmentSectionState
   @override
   void dispose() {
     _invoiceController.dispose();
+    _extraController.dispose();
     for (final c in [..._rowInvoices, ..._rowQuantities]) {
       c.dispose();
     }
@@ -427,6 +432,7 @@ class _ElevenstSplitShipmentSectionState
       orderItemId: widget.order.id,
       invoiceNumber: _invoiceController.text.trim(),
       elevenst: {'mode': 'PARTIAL', 'orderItemIds': ids},
+      extraInvoiceNumbers: parseInvoiceLines(_extraController.text),
     ));
   }
 
@@ -535,6 +541,8 @@ class _ElevenstSplitShipmentSectionState
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(labelText: '송장번호'),
         ),
+        ExtraInvoiceField(controller: _extraController, enabled: !locked),
+        const SizedBox(height: 8),
         FilledButton(
           onPressed: ready
               ? () => _sendPartial(
