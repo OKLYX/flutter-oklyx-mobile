@@ -98,6 +98,15 @@ abstract class OrderRemoteDataSource {
   /// POST /api/admin/elevenst-cancel-requests/{id}/approve (D37 — cannot be undone).
   Future<void> approveElevenstCancel(int requestId);
 
+  /// POST body: {"orderShipmentId", "invoiceNumbers"} — extra parcel
+  /// invoices kept only in our system (FEATURE_2611_35 D14).
+  Future<void> addExtraParcels(
+      int orderShipmentId, List<String> invoiceNumbers);
+
+  /// DELETE by parcel id — removes one extra parcel invoice record
+  /// (FEATURE_2611_35 D19 · D22).
+  Future<void> deleteParcel(int parcelId);
+
   /// POST /api/admin/elevenst-cancel-requests/{id}/reject
   /// body: {"deliveryCompanyCode","invoiceNumber","sendDate":"yyyy-MM-dd"} (D38).
   Future<void> rejectElevenstCancel(int requestId, Map<String, dynamic> body);
@@ -457,6 +466,24 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
             const Duration(seconds: AppConstants.coupangReceiveTimeout),
       ),
     );
+  }
+
+  // DB only (no marketplace call) → no receiveTimeout extension.
+  @override
+  Future<void> addExtraParcels(
+      int orderShipmentId, List<String> invoiceNumbers) async {
+    await dio.post(
+      '/api/admin/shipment-parcels',
+      data: {
+        'orderShipmentId': orderShipmentId,
+        'invoiceNumbers': invoiceNumbers,
+      },
+    );
+  }
+
+  @override
+  Future<void> deleteParcel(int parcelId) async {
+    await dio.delete('/api/admin/shipment-parcels/$parcelId');
   }
 
   @override

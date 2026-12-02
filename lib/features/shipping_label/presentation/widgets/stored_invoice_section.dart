@@ -64,6 +64,14 @@ class StoredInvoiceSection extends StatelessWidget {
     return code;
   }
 
+  /// Representative invoice + 「 외 {n}장」 when extras exist
+  /// (FEATURE_2611_35 R16).
+  String _invoiceText(StoredInvoice invoice) {
+    final base = invoice.invoiceNumber ?? '-';
+    final extras = invoice.extraInvoiceNumbers.length;
+    return extras == 0 ? base : '$base 외 $extras장';
+  }
+
   Future<void> _edit(
     BuildContext context,
     ReservedShipmentState state,
@@ -76,11 +84,12 @@ class StoredInvoiceSection extends StatelessWidget {
         options: state.carrierOptionsOf(state.platform),
         carrierCode: invoice.carrierCode,
         invoiceNumber: invoice.invoiceNumber,
+        extraInvoiceNumbers: invoice.extraInvoiceNumbers,
       ),
     );
     if (picked == null || bloc.isClosed) return;
-    bloc.add(StoredInvoiceChanged(
-        invoice, picked.deliveryCompanyCode, picked.invoiceNumber));
+    bloc.add(StoredInvoiceChanged(invoice, picked.deliveryCompanyCode,
+        picked.invoiceNumber, picked.extraInvoiceNumbers));
   }
 
   @override
@@ -144,7 +153,7 @@ class StoredInvoiceSection extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               '${_carrierName(state, invoice.carrierCode)} · '
-                              '${invoice.invoiceNumber ?? '-'}',
+                              '${_invoiceText(invoice)}',
                               style: TextStyle(fontSize: 12, color: muted),
                             ),
                           ],

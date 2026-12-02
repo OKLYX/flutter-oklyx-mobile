@@ -77,6 +77,7 @@ class ManualShipmentBloc extends Bloc<ManualShipmentEvent, ManualShipmentState> 
       deliveryCompanyCode: carrierCode,
       invoiceNumber: event.invoiceNumber,
       elevenst: event.elevenst,
+      extraInvoiceNumbers: event.extraInvoiceNumbers,
     );
     result.fold(
       // 요청 자체가 실패 → result 를 채우지 않는다(입력을 다시 열어 재시도할 수 있어야 한다, D14).

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:flutter_oklyn_mobile/core/utils/date_format.dart';
+import 'package:flutter_oklyn_mobile/core/utils/invoice_lines.dart';
+import '../../../order/presentation/widgets/extra_invoice_field.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import '../../data/models/carrier_option.dart';
 import '../../data/models/reserved_shipment_row.dart';
@@ -170,7 +172,12 @@ class InvoiceEditInput {
   final String deliveryCompanyCode;
   final String invoiceNumber;
 
-  const InvoiceEditInput(this.deliveryCompanyCode, this.invoiceNumber);
+  /// null = the dialog had no extra field — keep the stored extras
+  /// (FEATURE_2611_35 R7).
+  final List<String>? extraInvoiceNumbers;
+
+  const InvoiceEditInput(this.deliveryCompanyCode, this.invoiceNumber,
+      [this.extraInvoiceNumbers]);
 }
 
 /// [송장 수정] 다이얼로그 — 택배사 드롭다운 + 송장번호. [저장]만 값을 돌려주고 [취소]는 null (FEATURE_2609_75 / D18).
@@ -183,11 +190,16 @@ class InvoiceEditDialog extends StatefulWidget {
   final String? carrierCode;
   final String? invoiceNumber;
 
+  /// Stored extra invoices; non-null shows the 「나머지 상자 송장」 field
+  /// (the 「송장」 card only — FEATURE_2611_35 D13 · R7).
+  final List<String>? extraInvoiceNumbers;
+
   const InvoiceEditDialog({
     super.key,
     required this.options,
     required this.carrierCode,
     required this.invoiceNumber,
+    this.extraInvoiceNumbers,
   });
 
   @override
@@ -201,10 +213,18 @@ class _InvoiceEditDialogState extends State<InvoiceEditDialog> {
           : null;
   late final TextEditingController _invoiceController =
       TextEditingController(text: widget.invoiceNumber ?? '');
+  final TextEditingController _extraController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _extraController.text = widget.extraInvoiceNumbers?.join('\n') ?? '';
+  }
 
   @override
   void dispose() {
     _invoiceController.dispose();
+    _extraController.dispose();
     super.dispose();
   }
 
@@ -240,6 +260,10 @@ class _InvoiceEditDialogState extends State<InvoiceEditDialog> {
             ),
             onChanged: (_) => setState(() {}),
           ),
+          if (widget.extraInvoiceNumbers != null) ...[
+            const SizedBox(height: 12),
+            ExtraInvoiceField(controller: _extraController, enabled: true),
+          ],
         ],
       ),
       actions: [
@@ -250,7 +274,11 @@ class _InvoiceEditDialogState extends State<InvoiceEditDialog> {
         FilledButton(
           onPressed: canSave
               ? () => Navigator.of(context).pop(InvoiceEditInput(
-                  _carrierCode!, _invoiceController.text.trim()))
+                  _carrierCode!,
+                  _invoiceController.text.trim(),
+                  widget.extraInvoiceNumbers == null
+                      ? null
+                      : parseInvoiceLines(_extraController.text)))
               : null,
           child: const Text('저장'),
         ),

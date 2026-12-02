@@ -75,9 +75,14 @@ class StoredInvoiceChanged extends ReservedShipmentEvent {
   final String deliveryCompanyCode;
   final String invoiceNumber;
 
+  /// null = keep the stored extra invoices (FEATURE_2611_35 R7).
+  final List<String>? extraInvoiceNumbers;
+
   const StoredInvoiceChanged(
-      this.invoice, this.deliveryCompanyCode, this.invoiceNumber);
+      this.invoice, this.deliveryCompanyCode, this.invoiceNumber,
+      [this.extraInvoiceNumbers]);
 
   @override
-  List<Object?> get props => [invoice, deliveryCompanyCode, invoiceNumber];
+  List<Object?> get props =>
+      [invoice, deliveryCompanyCode, invoiceNumber, extraInvoiceNumbers];
 }

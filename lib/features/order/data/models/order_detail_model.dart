@@ -89,6 +89,8 @@ class OrderDetailModel extends OrderDetail {
       items: items is List
           ? items.map((e) => _item(e as Map<String, dynamic>)).toList()
           : const [],
+      orderShipmentId: (json['orderShipmentId'] as num?)?.toInt() ?? 0,
+      representative: json['representative'] as bool? ?? false,
     );
   }
 

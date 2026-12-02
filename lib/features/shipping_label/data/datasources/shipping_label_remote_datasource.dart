@@ -49,6 +49,7 @@ abstract class ShippingLabelRemoteDataSource {
     required String invoiceNumber,
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
+    List<String> extraInvoiceNumbers = const [],
   });
 
   /// GET /api/admin/shipping-labels/v2/preview/internal?sellerId={sellerId}
@@ -86,6 +87,7 @@ abstract class ShippingLabelRemoteDataSource {
     int orderShipmentId, {
     required String deliveryCompanyCode,
     required String invoiceNumber,
+    List<String>? extraInvoiceNumbers,
   });
 
   /// POST /api/admin/reserved-shipments/stored  body: {"orderItemIds":[...], "executeAt":"..."}
@@ -200,6 +202,7 @@ class ShippingLabelRemoteDataSourceImpl implements ShippingLabelRemoteDataSource
     required String invoiceNumber,
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
+    List<String> extraInvoiceNumbers = const [],
   }) async {
     final response = await dio.post(
       '/api/admin/shipping-labels/confirm/manual',
@@ -209,6 +212,8 @@ class ShippingLabelRemoteDataSourceImpl implements ShippingLabelRemoteDataSource
         'invoiceNumber': invoiceNumber,
         ...?elevenst,
         if (lotteonRecords != null) 'records': lotteonRecords,
+        if (extraInvoiceNumbers.isNotEmpty)
+          'extraInvoiceNumbers': extraInvoiceNumbers,
       },
       options: Options(
         // The server calls the marketplace invoice API live (Coupang upload ·
@@ -318,12 +323,15 @@ class ShippingLabelRemoteDataSourceImpl implements ShippingLabelRemoteDataSource
     int orderShipmentId, {
     required String deliveryCompanyCode,
     required String invoiceNumber,
+    List<String>? extraInvoiceNumbers,
   }) async {
     final response = await dio.put(
       '/api/admin/reserved-shipments/shipments/$orderShipmentId/invoice',
       data: {
         'deliveryCompanyCode': deliveryCompanyCode,
         'invoiceNumber': invoiceNumber,
+        if (extraInvoiceNumbers != null)
+          'extraInvoiceNumbers': extraInvoiceNumbers,
       },
     );
     return StoredInvoice.fromJson(

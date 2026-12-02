@@ -14,12 +14,17 @@ class StoredInvoice extends Equatable {
   final String? carrierCode;
   final String? invoiceNumber;
 
+  /// Extra parcel invoices after the representative one; empty when none
+  /// (FEATURE_2611_35 R7).
+  final List<String> extraInvoiceNumbers;
+
   const StoredInvoice({
     required this.orderShipmentId,
     required this.externalShipmentId,
     required this.internalStage,
     required this.carrierCode,
     required this.invoiceNumber,
+    this.extraInvoiceNumbers = const [],
   });
 
   factory StoredInvoice.fromJson(Map<String, dynamic> json) => StoredInvoice(
@@ -28,9 +33,19 @@ class StoredInvoice extends Equatable {
         internalStage: internalStageFrom(json['internalStage'] as String?),
         carrierCode: json['carrierCode'] as String?,
         invoiceNumber: json['invoiceNumber'] as String?,
+        extraInvoiceNumbers:
+            (json['extraInvoiceNumbers'] as List<dynamic>? ?? const [])
+                .map((e) => e as String)
+                .toList(),
       );
 
   @override
-  List<Object?> get props =>
-      [orderShipmentId, externalShipmentId, internalStage, carrierCode, invoiceNumber];
+  List<Object?> get props => [
+        orderShipmentId,
+        externalShipmentId,
+        internalStage,
+        carrierCode,
+        invoiceNumber,
+        extraInvoiceNumbers,
+      ];
 }

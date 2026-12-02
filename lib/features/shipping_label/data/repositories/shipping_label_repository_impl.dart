@@ -128,6 +128,7 @@ class ShippingLabelRepositoryImpl implements ShippingLabelRepository {
     required String invoiceNumber,
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
+    List<String> extraInvoiceNumbers = const [],
   }) async {
     try {
       final result = await remoteDataSource.confirmManualShipment(
@@ -136,6 +137,7 @@ class ShippingLabelRepositoryImpl implements ShippingLabelRepository {
         invoiceNumber: invoiceNumber,
         elevenst: elevenst,
         lotteonRecords: lotteonRecords,
+        extraInvoiceNumbers: extraInvoiceNumbers,
       );
       return Right(result);
     } on DioException catch (e) {
@@ -265,12 +267,14 @@ class ShippingLabelRepositoryImpl implements ShippingLabelRepository {
     int orderShipmentId, {
     required String deliveryCompanyCode,
     required String invoiceNumber,
+    List<String>? extraInvoiceNumbers,
   }) async {
     try {
       return Right(await remoteDataSource.changeReservedInvoice(
         orderShipmentId,
         deliveryCompanyCode: deliveryCompanyCode,
         invoiceNumber: invoiceNumber,
+        extraInvoiceNumbers: extraInvoiceNumbers,
       ));
     } on DioException catch (e) {
       return Left(_serverFailure(e, 'Failed to change reserved invoice'));

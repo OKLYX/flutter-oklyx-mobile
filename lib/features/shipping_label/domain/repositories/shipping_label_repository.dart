@@ -48,6 +48,7 @@ abstract class ShippingLabelRepository {
     required String invoiceNumber,
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
+    List<String> extraInvoiceNumbers = const [],
   });
 
   /// 「내부 상품준비중」 접수시트 미리보기(FEATURE_2609_75 / D26).
@@ -89,6 +90,7 @@ abstract class ShippingLabelRepository {
     int orderShipmentId, {
     required String deliveryCompanyCode,
     required String invoiceNumber,
+    List<String>? extraInvoiceNumbers,
   });
 
   /// 저장된 송장으로 [예약 발송](D18).
