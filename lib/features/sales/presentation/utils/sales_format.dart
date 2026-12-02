@@ -93,6 +93,12 @@ SalesRange currentMonthRange() {
   );
 }
 
+/// The 1st of January of this year ~ today (FEATURE_2611_35 / D24).
+SalesRange currentYearRange() {
+  final today = DateTime.now();
+  return (from: toDateText(DateTime(today.year)), to: toDateText(today));
+}
+
 SalesRange lastMonthRange() {
   final today = DateTime.now();
   return (

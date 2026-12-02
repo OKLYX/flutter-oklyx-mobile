@@ -179,6 +179,16 @@ import 'package:flutter_oklyn_mobile/features/sales/presentation/bloc/channel_sa
 import 'package:flutter_oklyn_mobile/features/sales/presentation/bloc/product_profit_bloc.dart';
 import 'package:flutter_oklyn_mobile/features/sales/presentation/bloc/sales_shipped_only_cubit.dart';
 import 'package:flutter_oklyn_mobile/features/sales/presentation/bloc/sales_summary_bloc.dart';
+import '../../features/shipping_cost/'
+    'data/datasources/shipping_cost_remote_datasource.dart';
+import '../../features/shipping_cost/'
+    'data/repositories/shipping_cost_repository_impl.dart';
+import '../../features/shipping_cost/'
+    'domain/repositories/shipping_cost_repository.dart';
+import '../../features/shipping_cost/'
+    'domain/usecases/shipping_cost_usecase.dart';
+import '../../features/shipping_cost/'
+    'presentation/bloc/shipping_cost_cubit.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/datasources/settlement_remote_datasource.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/repositories/settlement_repository_impl.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/domain/repositories/settlement_repository.dart';
@@ -1482,6 +1492,20 @@ void _registerSalesServices() {
   );
   // One switch value per visit of the three sales routes (ShellRoute).
   getIt.registerFactory<SalesShippedOnlyCubit>(SalesShippedOnlyCubit.new);
+  getIt.registerSingleton<ShippingCostRemoteDataSource>(
+    ShippingCostRemoteDataSource(dio: getIt<DioClient>().dio),
+  );
+  getIt.registerSingleton<ShippingCostRepository>(
+    ShippingCostRepositoryImpl(
+      remoteDataSource: getIt<ShippingCostRemoteDataSource>(),
+    ),
+  );
+  getIt.registerSingleton<ShippingCostUseCase>(
+    ShippingCostUseCase(repository: getIt<ShippingCostRepository>()),
+  );
+  getIt.registerFactory<ShippingCostCubit>(
+    () => ShippingCostCubit(useCase: getIt<ShippingCostUseCase>()),
+  );
 }
 
 /// Dashboard cards (FEATURE_2610_29 / D6). The card data come from the use

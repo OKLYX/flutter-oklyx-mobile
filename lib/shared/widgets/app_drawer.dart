@@ -332,6 +332,16 @@ class _AppDrawerState extends State<AppDrawer> {
               Padding(
                 padding: const EdgeInsets.only(left: 16),
                 child: ListTile(
+                  title: const Text('택배비 내역'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.go(Routes.shippingCostsPath);
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: ListTile(
                   title: const Text('정산 내역'),
                   onTap: () {
                     Navigator.pop(context);
