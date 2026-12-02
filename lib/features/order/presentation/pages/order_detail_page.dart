@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_oklyn_mobile/config/router/routes.dart';
 import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
 import 'package:flutter_oklyn_mobile/core/utils/date_format.dart';
+import 'package:flutter_oklyn_mobile/core/utils/invoice_lines.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/data/models/manual_shipment_result.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/data/models/shipping_label_preview_row.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/bloc/manual_shipment_bloc.dart';
@@ -38,6 +39,7 @@ import '../bloc/order_internal_stage_event.dart';
 import '../bloc/order_internal_stage_state.dart';
 import '../widgets/elevenst_order_sections.dart';
 import '../widgets/elevenst_seller_action_sections.dart';
+import '../widgets/extra_invoice_field.dart';
 import '../widgets/lotteon_invoice_edit_sheet.dart';
 import '../widgets/lotteon_order_sections.dart';
 import '../widgets/internal_stage_badge.dart';
@@ -394,6 +396,7 @@ class OrderDetailPage extends StatelessWidget {
                         _ParcelListCard(
                           state: detailState,
                           cancelled: status == OrderStatus.cancelled,
+                          canEditParcels: detailState.detail?.admin == true,
                         ),
                       ],
                     ),
@@ -1304,17 +1307,49 @@ class _LinkText extends StatelessWidget {
 /// 「송장」 card — parcel chips, the shown chip's content below (D23 · D25 ·
 /// D28 · D29 · D36 · 2611_29 R16). [cancelled] = the empty text says the
 /// order was cancelled. [onChangeBox] set = packing entry: a 「포장 완료」
-/// parcel gets [상자 변경] (D27).
+/// parcel gets [상자 변경] (D27). [canEditParcels] = order history entry by
+/// an admin: [지우기] on an extra parcel and the add form (FEATURE_2611_35
+/// R17).
 class _ParcelListCard extends StatelessWidget {
   final OrderDetailState state;
   final void Function(OrderDetailParcel parcel)? onChangeBox;
   final bool cancelled;
+  final bool canEditParcels;
 
   const _ParcelListCard({
     required this.state,
     this.onChangeBox,
     this.cancelled = false,
+    this.canEditParcels = false,
   });
+
+  /// Confirm, then delete one extra parcel invoice (FEATURE_2611_35 D19 ·
+  /// D22).
+  Future<void> _confirmDelete(
+    BuildContext context,
+    OrderDetailParcel parcel,
+  ) async {
+    final cubit = context.read<OrderDetailCubit>();
+    final ok = await showAppConfirmDialog(
+      context,
+      title: '송장 지우기',
+      message: '${parcel.invoiceNumber} 송장을 지웁니다. '
+          '마켓과 택배사에는 영향이 없습니다.',
+      confirmText: '지우기',
+    );
+    if (!ok || cubit.isClosed) {
+      return;
+    }
+    final error = await cubit.deleteParcel(parcel.parcelId);
+    if (!context.mounted) {
+      return;
+    }
+    if (error == null) {
+      showSuccessToast(context, '송장을 지웠습니다.');
+    } else {
+      showErrorToast(context, error);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1352,6 +1387,21 @@ class _ParcelListCard extends StatelessWidget {
             const SizedBox(height: 12),
             _InfoRow('택배사', shown.carrierName ?? '-'),
             _InfoRow('송장번호', shown.invoiceNumber),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _InfoRow('구분', shown.kindLabel)),
+                if (canEditParcels &&
+                    !shown.representative &&
+                    shown.status != ParcelStatus.packed)
+                  OutlinedButton(
+                    onPressed: state.acting
+                        ? null
+                        : () => _confirmDelete(context, shown),
+                    child: const Text('지우기'),
+                  ),
+              ],
+            ),
             _InfoRow('상태', shown.statusLabel),
             _InfoRow(
               '처리 시각',
@@ -1371,11 +1421,83 @@ class _ParcelListCard extends StatelessWidget {
               ],
             ),
             _ParcelItems(items: shown.items),
+            if (canEditParcels &&
+                parcels.any((p) =>
+                    p.orderShipmentId == shown.orderShipmentId &&
+                    p.representative))
+              _ExtraParcelAdder(
+                orderShipmentId: shown.orderShipmentId,
+                acting: state.acting,
+              ),
           ],
         ],
       ),
     );
   }
+}
+
+/// 「나머지 상자 송장 추가」 under the 「송장」 card — adds extra parcel
+/// invoices to the shown chip's shipment bundle (FEATURE_2611_35 D14 · D17 ·
+/// R17). Stateful only to keep the text controller.
+class _ExtraParcelAdder extends StatefulWidget {
+  final int orderShipmentId;
+  final bool acting;
+
+  const _ExtraParcelAdder({
+    required this.orderShipmentId,
+    required this.acting,
+  });
+
+  @override
+  State<_ExtraParcelAdder> createState() => _ExtraParcelAdderState();
+}
+
+class _ExtraParcelAdderState extends State<_ExtraParcelAdder> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(BuildContext context) async {
+    final invoiceNumbers = parseInvoiceLines(_controller.text);
+    if (invoiceNumbers.isEmpty) {
+      return;
+    }
+    final cubit = context.read<OrderDetailCubit>();
+    final error =
+        await cubit.addExtraParcels(widget.orderShipmentId, invoiceNumbers);
+    if (!context.mounted) {
+      return;
+    }
+    if (error == null) {
+      _controller.clear();
+      showSuccessToast(context, '나머지 상자 송장을 추가했습니다.');
+    } else {
+      showErrorToast(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 12),
+          const Text(
+            '나머지 상자 송장 추가',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          ExtraInvoiceField(controller: _controller, enabled: !widget.acting),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: widget.acting ? null : () => _submit(context),
+            child: const Text('추가'),
+          ),
+        ],
+      );
 }
 
 /// 「담은 물품」 of the shown parcel — photo · name · 「수량 {n}」, 「-」 when
@@ -2662,10 +2784,12 @@ class _ManualShipmentSection extends StatefulWidget {
 
 class _ManualShipmentSectionState extends State<_ManualShipmentSection> {
   final TextEditingController _invoiceController = TextEditingController();
+  final TextEditingController _extraController = TextEditingController();
 
   @override
   void dispose() {
     _invoiceController.dispose(); // 누락 시 leak — 상세는 주문마다 새로 만들어진다.
+    _extraController.dispose();
     super.dispose();
   }
 
@@ -2797,6 +2921,23 @@ class _ManualShipmentSectionState extends State<_ManualShipmentSection> {
                       labelText: '송장번호',
                     ),
                   ),
+                  // Extra parcel invoices for a first send only
+                  // (FEATURE_2611_35 D3 · D11).
+                  if (!shipped) ...[
+                    const SizedBox(height: 8),
+                    ExtraInvoiceField(
+                      controller: _extraController,
+                      enabled: !locked && state.options.isNotEmpty,
+                    ),
+                    Text(
+                      '마켓에는 대표 송장 1장만 보내고, '
+                      '나머지는 택배비 계산을 위해 우리 시스템에만 저장합니다.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                   // 조회 실패와 '등록된 택배사 없음' 은 안내가 다르다 — 합치면 거짓 안내가 된다.
                   if (!state.loadingOptions && state.optionsLoadFailed)
                     Row(
@@ -2829,6 +2970,9 @@ class _ManualShipmentSectionState extends State<_ManualShipmentSection> {
                               SubmitManualShipment(
                                 orderItemId: widget.order.id,
                                 invoiceNumber: _invoiceController.text.trim(),
+                                extraInvoiceNumbers: shipped
+                                    ? const []
+                                    : parseInvoiceLines(_extraController.text),
                               ),
                             )
                         : null,

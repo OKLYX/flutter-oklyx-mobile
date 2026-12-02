@@ -41,14 +41,20 @@ class SubmitManualShipment extends ManualShipmentEvent {
   /// box with one invoice.
   final Map<String, dynamic>? elevenst;
 
+  /// Extra parcel invoices kept only in our system — the market gets the
+  /// representative invoice alone (FEATURE_2611_35 D3 · R5).
+  final List<String> extraInvoiceNumbers;
+
   const SubmitManualShipment({
     required this.orderItemId,
     required this.invoiceNumber,
     this.elevenst,
+    this.extraInvoiceNumbers = const [],
   });
 
   @override
-  List<Object?> get props => [orderItemId, invoiceNumber, elevenst];
+  List<Object?> get props =>
+      [orderItemId, invoiceNumber, elevenst, extraInvoiceNumbers];
 }
 
 /// 송장번호를 고칠 때 직전 전송 실패 문구를 지운다(웹의 onChange 클리어와 같은 규칙).

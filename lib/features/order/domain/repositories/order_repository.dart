@@ -109,6 +109,13 @@ abstract class OrderRepository {
   /// [취소 승인] (D37). Unit on success.
   Future<Either<Failure, Unit>> approveElevenstCancel(int requestId);
 
+  /// Adds extra parcel invoices to one shipment bundle (FEATURE_2611_35 D14).
+  Future<Either<Failure, Unit>> addExtraParcels(
+      int orderShipmentId, List<String> invoiceNumbers);
+
+  /// Deletes one extra parcel invoice (FEATURE_2611_35 D19 · D22).
+  Future<Either<Failure, Unit>> deleteParcel(int parcelId);
+
   /// [취소 거부] (D38) — carrier · invoice · 'yyyy-MM-dd'.
   Future<Either<Failure, Unit>> rejectElevenstCancel(
     int requestId, {

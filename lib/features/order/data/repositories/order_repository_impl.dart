@@ -307,6 +307,31 @@ class OrderRepositoryImpl implements OrderRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> addExtraParcels(
+      int orderShipmentId, List<String> invoiceNumbers) async {
+    try {
+      await remoteDataSource.addExtraParcels(orderShipmentId, invoiceNumbers);
+      return const Right(unit);
+    } on DioException catch (e) {
+      return Left(_serverFailure(e, 'Failed to add extra parcels'));
+    } on Exception catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> deleteParcel(int parcelId) async {
+    try {
+      await remoteDataSource.deleteParcel(parcelId);
+      return const Right(unit);
+    } on DioException catch (e) {
+      return Left(_serverFailure(e, 'Failed to delete the parcel'));
+    } on Exception catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, Unit>> rejectElevenstCancel(
     int requestId, {
     required String deliveryCompanyCode,
