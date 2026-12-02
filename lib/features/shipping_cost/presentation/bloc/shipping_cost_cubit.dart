@@ -122,6 +122,22 @@ class ShippingCostCubit extends Cubit<ShippingCostState> {
       emit(state.copyWith(loading: false, byChannel: byChannel));
       return;
     }
+    // Drop a seller / channel filter that is not in this period's list, so
+    // the chip text and the filter sent to the date view always agree.
+    final seller = byChannel.sellers
+        .where((s) => s.sellerId == state.sellerId)
+        .firstOrNull;
+    final clearSeller = state.sellerId != null && seller == null;
+    final channels = seller != null
+        ? seller.channels
+        : byChannel.sellers.expand((s) => s.channels);
+    final clearAccount = clearSeller ||
+        (state.accountId != null &&
+            !channels.any((c) => c.accountId == state.accountId));
+    if (clearSeller || clearAccount) {
+      emit(state.copyWith(
+          clearSeller: clearSeller, clearAccount: clearAccount));
+    }
     final dateResult = await useCase.getByDate(
       from: state.from,
       to: state.to,
