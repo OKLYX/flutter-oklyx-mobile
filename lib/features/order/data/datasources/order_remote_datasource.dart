@@ -103,6 +103,12 @@ abstract class OrderRemoteDataSource {
   Future<void> addExtraParcels(
       int orderShipmentId, List<String> invoiceNumbers);
 
+  /// POST body: {"orderShipmentId", "deliveryCompanyCode", "invoiceNumber"} —
+  /// the real invoice of a Coupang bundle whose representative is
+  /// 777777777777 (FEATURE_2612_02 D10).
+  Future<void> registerMarketDirectInvoice(
+      int orderShipmentId, String deliveryCompanyCode, String invoiceNumber);
+
   /// DELETE by parcel id — removes one extra parcel invoice record
   /// (FEATURE_2611_35 D19 · D22).
   Future<void> deleteParcel(int parcelId);
@@ -477,6 +483,20 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
       data: {
         'orderShipmentId': orderShipmentId,
         'invoiceNumbers': invoiceNumbers,
+      },
+    );
+  }
+
+  // DB only (no marketplace call) → no receiveTimeout extension.
+  @override
+  Future<void> registerMarketDirectInvoice(int orderShipmentId,
+      String deliveryCompanyCode, String invoiceNumber) async {
+    await dio.post(
+      '/api/admin/shipment-parcels/market-direct',
+      data: {
+        'orderShipmentId': orderShipmentId,
+        'deliveryCompanyCode': deliveryCompanyCode,
+        'invoiceNumber': invoiceNumber,
       },
     );
   }

@@ -91,6 +91,9 @@ class OrderDetailModel extends OrderDetail {
           : const [],
       orderShipmentId: (json['orderShipmentId'] as num?)?.toInt() ?? 0,
       representative: json['representative'] as bool? ?? false,
+      marketDirectDelivery: json['marketDirectDelivery'] as bool? ?? false,
+      marketDirectPlaceholder:
+          json['marketDirectPlaceholder'] as bool? ?? false,
     );
   }
 

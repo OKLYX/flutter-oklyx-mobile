@@ -25,6 +25,9 @@ class ManualShipmentState extends Equatable {
   final bool optionsLoadFailed;
   final bool optionsForbidden;
 
+  /// 「업체직송으로 보내기」 is on (FEATURE_2612_02 D5 ① · R14).
+  final bool marketDirectDelivery;
+
   /// 초기 상태. 생성 직후 LoadCarrierOptions 가 붙으므로 loadingOptions 를 true 로 시작한다
   /// (false 로 시작하면 첫 프레임에 "택배사 없음" 안내가 깜빡인다).
   const ManualShipmentState.initial()
@@ -35,7 +38,8 @@ class ManualShipmentState extends Equatable {
         result = null,
         errorMessage = null,
         optionsLoadFailed = false,
-        optionsForbidden = false;
+        optionsForbidden = false,
+        marketDirectDelivery = false;
 
   const ManualShipmentState({
     required this.loadingOptions,
@@ -46,6 +50,7 @@ class ManualShipmentState extends Equatable {
     required this.errorMessage,
     required this.optionsLoadFailed,
     required this.optionsForbidden,
+    required this.marketDirectDelivery,
   });
 
   /// [clearError] 없이 `errorMessage: null` 을 넘기면 기존 값이 승계된다(?? 함정).
@@ -58,6 +63,7 @@ class ManualShipmentState extends Equatable {
     String? errorMessage,
     bool? optionsLoadFailed,
     bool? optionsForbidden,
+    bool? marketDirectDelivery,
     bool clearError = false,
   }) =>
       ManualShipmentState(
@@ -69,6 +75,7 @@ class ManualShipmentState extends Equatable {
         errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
         optionsLoadFailed: optionsLoadFailed ?? this.optionsLoadFailed,
         optionsForbidden: optionsForbidden ?? this.optionsForbidden,
+        marketDirectDelivery: marketDirectDelivery ?? this.marketDirectDelivery,
       );
 
   @override
@@ -81,5 +88,6 @@ class ManualShipmentState extends Equatable {
         errorMessage,
         optionsLoadFailed,
         optionsForbidden,
+        marketDirectDelivery,
       ];
 }

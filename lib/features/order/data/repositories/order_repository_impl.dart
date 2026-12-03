@@ -320,6 +320,20 @@ class OrderRepositoryImpl implements OrderRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> registerMarketDirectInvoice(int orderShipmentId,
+      String deliveryCompanyCode, String invoiceNumber) async {
+    try {
+      await remoteDataSource.registerMarketDirectInvoice(
+          orderShipmentId, deliveryCompanyCode, invoiceNumber);
+      return const Right(unit);
+    } on DioException catch (e) {
+      return Left(_serverFailure(e, 'Failed to register the real invoice'));
+    } on Exception catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, Unit>> deleteParcel(int parcelId) async {
     try {
       await remoteDataSource.deleteParcel(parcelId);

@@ -90,6 +90,14 @@ class OrderDetailParcel {
   /// True = the invoice sent to the market (FEATURE_2611_35 D27).
   final bool representative;
 
+  /// The bundle was sent to Coupang as market-direct — the 「업체직송 처리」
+  /// badge (FEATURE_2612_02 D4).
+  final bool marketDirectDelivery;
+
+  /// Representative row with 777777777777 — the
+  /// 「실제 송장 등록(업체직송 처리)」 button (FEATURE_2612_02 D20).
+  final bool marketDirectPlaceholder;
+
   const OrderDetailParcel({
     required this.parcelId,
     required this.invoiceNumber,
@@ -102,6 +110,8 @@ class OrderDetailParcel {
     this.items = const [],
     this.orderShipmentId = 0,
     this.representative = false,
+    this.marketDirectDelivery = false,
+    this.marketDirectPlaceholder = false,
   });
 
   /// 「구분」 row text (FEATURE_2611_35 R16).

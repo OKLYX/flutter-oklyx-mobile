@@ -23,6 +23,7 @@ class ManualShipmentBloc extends Bloc<ManualShipmentEvent, ManualShipmentState> 
       : super(const ManualShipmentState.initial()) {
     on<LoadCarrierOptions>(_onLoadOptions);
     on<CarrierSelected>(_onCarrierSelected);
+    on<MarketDirectDeliveryToggled>(_onMarketDirectDeliveryToggled);
     on<SubmitManualShipment>(_onSubmit);
     on<SubmitErrorCleared>(_onSubmitErrorCleared);
   }
@@ -63,6 +64,13 @@ class ManualShipmentBloc extends Bloc<ManualShipmentEvent, ManualShipmentState> 
     emit(state.copyWith(carrierCode: event.carrierCode));
   }
 
+  void _onMarketDirectDeliveryToggled(
+    MarketDirectDeliveryToggled event,
+    Emitter<ManualShipmentState> emit,
+  ) {
+    emit(state.copyWith(marketDirectDelivery: event.value));
+  }
+
   Future<void> _onSubmit(
     SubmitManualShipment event,
     Emitter<ManualShipmentState> emit,
@@ -78,6 +86,7 @@ class ManualShipmentBloc extends Bloc<ManualShipmentEvent, ManualShipmentState> 
       invoiceNumber: event.invoiceNumber,
       elevenst: event.elevenst,
       extraInvoiceNumbers: event.extraInvoiceNumbers,
+      marketDirectDelivery: state.marketDirectDelivery,
     );
     result.fold(
       // 요청 자체가 실패 → result 를 채우지 않는다(입력을 다시 열어 재시도할 수 있어야 한다, D14).

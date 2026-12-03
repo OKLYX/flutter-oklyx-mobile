@@ -22,6 +22,10 @@ class ManualShipmentResult extends Equatable {
   /// order (FEATURE_2611_23 / D19 ⑥-7). Empty on every other path.
   final List<ManualShipmentRecordOutcome> records;
 
+  /// True = a market-direct send or a local edit of a market-direct bundle —
+  /// Coupang was not sent the typed invoice (FEATURE_2612_02 D5 ① · D15).
+  final bool marketDirectDelivery;
+
   const ManualShipmentResult({
     required this.orderId,
     required this.shipmentBoxId,
@@ -31,6 +35,7 @@ class ManualShipmentResult extends Equatable {
     required this.failed,
     this.resultStatus,
     this.records = const [],
+    this.marketDirectDelivery = false,
   });
 
   factory ManualShipmentResult.fromJson(Map<String, dynamic> json) =>
@@ -50,6 +55,7 @@ class ManualShipmentResult extends Equatable {
             .map((e) => ManualShipmentRecordOutcome.fromJson(
                 e as Map<String, dynamic>))
             .toList(),
+        marketDirectDelivery: json['marketDirectDelivery'] == true,
       );
 
   /// 송장 수정 모드 여부 — 성공 배너 문구를 가른다.
@@ -65,6 +71,7 @@ class ManualShipmentResult extends Equatable {
         failed,
         resultStatus,
         records,
+        marketDirectDelivery,
       ];
 }
 

@@ -51,6 +51,7 @@ class ShippingLabelUseCase {
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
     List<String> extraInvoiceNumbers = const [],
+    bool marketDirectDelivery = false,
   }) =>
       repository.confirmManualShipment(
         orderItemId: orderItemId,
@@ -59,6 +60,7 @@ class ShippingLabelUseCase {
         elevenst: elevenst,
         lotteonRecords: lotteonRecords,
         extraInvoiceNumbers: extraInvoiceNumbers,
+        marketDirectDelivery: marketDirectDelivery,
       );
 
   /// 「내부 상품준비중」 접수시트(FEATURE_2609_75 / D26).
