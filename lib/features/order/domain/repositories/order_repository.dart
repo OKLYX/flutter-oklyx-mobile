@@ -113,6 +113,11 @@ abstract class OrderRepository {
   Future<Either<Failure, Unit>> addExtraParcels(
       int orderShipmentId, List<String> invoiceNumbers);
 
+  /// Registers the real invoice of a market-direct bundle (FEATURE_2612_02
+  /// D10).
+  Future<Either<Failure, Unit>> registerMarketDirectInvoice(
+      int orderShipmentId, String deliveryCompanyCode, String invoiceNumber);
+
   /// Deletes one extra parcel invoice (FEATURE_2611_35 D19 · D22).
   Future<Either<Failure, Unit>> deleteParcel(int parcelId);
 

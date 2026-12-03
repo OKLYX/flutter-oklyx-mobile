@@ -51,6 +51,7 @@ import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/bloc/r
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/bloc/reserved_shipment_event.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/widgets/reserved_shipment_history_section.dart';
 import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/widgets/stored_invoice_section.dart';
+import 'package:flutter_oklyn_mobile/features/shipping_label/presentation/widgets/reserved_shipment_row_tile.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_card.dart';
@@ -397,6 +398,8 @@ class OrderDetailPage extends StatelessWidget {
                           state: detailState,
                           cancelled: status == OrderStatus.cancelled,
                           canEditParcels: detailState.detail?.admin == true,
+                          canRegisterMarketDirect:
+                              detailState.detail?.admin == true && isCoupang,
                         ),
                       ],
                     ),
@@ -1310,17 +1313,22 @@ class _LinkText extends StatelessWidget {
 /// parcel gets [상자 변경] (D27). [canEditParcels] = order history entry by
 /// an admin: [지우기] on an extra parcel and the add form (FEATURE_2611_35
 /// R17).
+/// [canRegisterMarketDirect] = order history entry by an admin on a Coupang
+/// order: [실제 송장 등록(업체직송 처리)] above the chips for each
+/// 777777777777 representative (FEATURE_2612_02 D10 · D20).
 class _ParcelListCard extends StatelessWidget {
   final OrderDetailState state;
   final void Function(OrderDetailParcel parcel)? onChangeBox;
   final bool cancelled;
   final bool canEditParcels;
+  final bool canRegisterMarketDirect;
 
   const _ParcelListCard({
     required this.state,
     this.onChangeBox,
     this.cancelled = false,
     this.canEditParcels = false,
+    this.canRegisterMarketDirect = false,
   });
 
   /// Confirm, then delete one extra parcel invoice (FEATURE_2611_35 D19 ·
@@ -1351,6 +1359,44 @@ class _ParcelListCard extends StatelessWidget {
     }
   }
 
+  /// Registers the real invoice of a 777777777777 representative
+  /// (FEATURE_2612_02 D10).
+  Future<void> _registerMarketDirect(
+    BuildContext context,
+    OrderDetailParcel parcel,
+  ) async {
+    final cubit = context.read<OrderDetailCubit>();
+    // Empty options = the button is disabled, so this is not reached.
+    final options = context.read<ManualShipmentBloc>().state.options;
+    final picked = await showDialog<InvoiceEditInput>(
+      context: context,
+      builder: (_) => InvoiceEditDialog(
+        options: options,
+        carrierCode: null,
+        invoiceNumber: null,
+        title: '실제 송장 등록(업체직송 처리)',
+        notice: '쿠팡에는 보내지 않습니다. 입력한 실제 송장이 대표 송장이 됩니다.',
+        confirmText: '등록',
+      ),
+    );
+    if (picked == null || cubit.isClosed) {
+      return;
+    }
+    final error = await cubit.registerMarketDirectInvoice(
+      parcel.orderShipmentId,
+      picked.deliveryCompanyCode,
+      picked.invoiceNumber,
+    );
+    if (!context.mounted) {
+      return;
+    }
+    if (error == null) {
+      showSuccessToast(context, '실제 송장을 등록했습니다.');
+    } else {
+      showErrorToast(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final parcels = state.detail?.parcels ?? const <OrderDetailParcel>[];
@@ -1370,11 +1416,27 @@ class _ParcelListCard extends StatelessWidget {
               cancelled ? '취소된 주문이라 송장이 없습니다.' : '아직 송장이 없습니다.',
             )
           else ...[
+            if (canRegisterMarketDirect)
+              for (final placeholder
+                  in parcels.where((p) => p.marketDirectPlaceholder)) ...[
+                OutlinedButton(
+                  onPressed: state.acting ||
+                          context
+                              .watch<ManualShipmentBloc>()
+                              .state
+                              .options
+                              .isEmpty
+                      ? null
+                      : () => _registerMarketDirect(context, placeholder),
+                  child: const Text('실제 송장 등록(업체직송 처리)'),
+                ),
+                const SizedBox(height: 8),
+              ],
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final parcel in parcels)
+                for (final parcel in parcels) ...[
                   ChoiceChip(
                     label: Text(parcel.chipLabel),
                     selected: parcel.parcelId == shown.parcelId,
@@ -1382,6 +1444,14 @@ class _ParcelListCard extends StatelessWidget {
                         .read<OrderDetailCubit>()
                         .selectParcel(parcel.parcelId),
                   ),
+                  if (state.detail?.admin == true &&
+                      parcel.marketDirectDelivery &&
+                      parcel.representative)
+                    const Chip(
+                      label: Text('업체직송 처리'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -2937,6 +3007,30 @@ class _ManualShipmentSectionState extends State<_ManualShipmentSection> {
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (widget.order.platform == 'COUPANG') ...[
+                      CheckboxListTile(
+                        value: state.marketDirectDelivery,
+                        onChanged: locked
+                            ? null
+                            : (value) => context
+                                .read<ManualShipmentBloc>()
+                                .add(
+                                  MarketDirectDeliveryToggled(value ?? false),
+                                ),
+                        title: const Text('업체직송으로 보내기(다른 판매자와 합포장)'),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                      Text(
+                        '쿠팡에는 업체직송 · 777777777777 로 보내고, '
+                        '우리 시스템에는 입력한 실제 송장을 남깁니다.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                   // 조회 실패와 '등록된 택배사 없음' 은 안내가 다르다 — 합치면 거짓 안내가 된다.
                   if (!state.loadingOptions && state.optionsLoadFailed)
@@ -3008,8 +3102,14 @@ class _ManualShipmentSectionState extends State<_ManualShipmentSection> {
     final widgets = <Widget>[];
     if (result.succeeded > 0 && result.failed.isEmpty) {
       widgets.add(Text(
-        '${result.isUpdateMode ? '송장 수정 요청 완료' : '발송처리 완료'} — '
-        '박스 ${result.shipmentBoxId} · ${result.sentLines}건',
+        result.marketDirectDelivery && result.isUpdateMode
+            ? '송장 수정 완료 — 업체직송 처리된 주문이라 '
+                '쿠팡에는 보내지 않고 우리 송장만 바꿨습니다'
+            : result.marketDirectDelivery
+                ? '발송처리 완료(업체직송) — '
+                    '박스 ${result.shipmentBoxId} · ${result.sentLines}건'
+                : '${result.isUpdateMode ? '송장 수정 요청 완료' : '발송처리 완료'} — '
+                    '박스 ${result.shipmentBoxId} · ${result.sentLines}건',
         style:
             const TextStyle(fontSize: 13, color: AppColors.successForeground),
       ));

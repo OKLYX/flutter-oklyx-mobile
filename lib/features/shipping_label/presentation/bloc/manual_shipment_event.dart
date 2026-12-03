@@ -28,6 +28,16 @@ class CarrierSelected extends ManualShipmentEvent {
   List<Object?> get props => [carrierCode];
 }
 
+/// 「업체직송으로 보내기」 checkbox — Coupang first send only (FEATURE_2612_02 D5 ①).
+class MarketDirectDeliveryToggled extends ManualShipmentEvent {
+  final bool value;
+
+  const MarketDirectDeliveryToggled(this.value);
+
+  @override
+  List<Object?> get props => [value];
+}
+
 /// 단건 발송처리(또는 송장수정) 전송 — 모드 판정은 서버가 한다(PLAN 2609_11 D3).
 class SubmitManualShipment extends ManualShipmentEvent {
   /// order_item PK (not the Coupang orderId). The send covers the whole box this

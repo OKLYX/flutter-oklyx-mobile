@@ -43,6 +43,8 @@ abstract class ShippingLabelRemoteDataSource {
   /// [lotteonRecords] as `records`, FEATURE_2611_23 / D19 ⑥-5).
   /// Single-box shipment (or invoice edit) result (JSON envelope) → data
   /// unwrapped.
+  /// [marketDirectDelivery] = Coupang only — DIRECT · 777777777777 to Coupang,
+  /// the typed invoice kept here (FEATURE_2612_02 D5 ①).
   Future<ManualShipmentResult> confirmManualShipment({
     required int orderItemId,
     required String deliveryCompanyCode,
@@ -50,6 +52,7 @@ abstract class ShippingLabelRemoteDataSource {
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
     List<String> extraInvoiceNumbers = const [],
+    bool marketDirectDelivery = false,
   });
 
   /// GET /api/admin/shipping-labels/v2/preview/internal?sellerId={sellerId}
@@ -203,6 +206,7 @@ class ShippingLabelRemoteDataSourceImpl implements ShippingLabelRemoteDataSource
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
     List<String> extraInvoiceNumbers = const [],
+    bool marketDirectDelivery = false,
   }) async {
     final response = await dio.post(
       '/api/admin/shipping-labels/confirm/manual',
@@ -212,6 +216,7 @@ class ShippingLabelRemoteDataSourceImpl implements ShippingLabelRemoteDataSource
         'invoiceNumber': invoiceNumber,
         ...?elevenst,
         if (lotteonRecords != null) 'records': lotteonRecords,
+        if (marketDirectDelivery) 'marketDirectDelivery': true,
         if (extraInvoiceNumbers.isNotEmpty)
           'extraInvoiceNumbers': extraInvoiceNumbers,
       },

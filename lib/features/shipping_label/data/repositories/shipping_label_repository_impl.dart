@@ -129,6 +129,7 @@ class ShippingLabelRepositoryImpl implements ShippingLabelRepository {
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
     List<String> extraInvoiceNumbers = const [],
+    bool marketDirectDelivery = false,
   }) async {
     try {
       final result = await remoteDataSource.confirmManualShipment(
@@ -138,6 +139,7 @@ class ShippingLabelRepositoryImpl implements ShippingLabelRepository {
         elevenst: elevenst,
         lotteonRecords: lotteonRecords,
         extraInvoiceNumbers: extraInvoiceNumbers,
+        marketDirectDelivery: marketDirectDelivery,
       );
       return Right(result);
     } on DioException catch (e) {
