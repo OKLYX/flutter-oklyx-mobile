@@ -444,6 +444,7 @@ class _PackingViewState extends State<_PackingView> {
     PackingBloc bloc,
   ) {
     final packed = state.packedOf(item);
+    final combined = state.scan?.combinedParcels.isNotEmpty ?? false;
     void change(int delta) => bloc.add(PackingLineChanged(
           orderLineId: item.orderLineId,
           productId: item.productId,
@@ -463,6 +464,11 @@ class _PackingViewState extends State<_PackingView> {
                   item.itemName,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (combined)
+                  Text(
+                    '${item.externalOrderId} · ${item.sellerName ?? '-'}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
               ],
             ),
           ),

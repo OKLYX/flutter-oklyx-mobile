@@ -18,6 +18,7 @@ class PackingScanModel extends PackingScan {
     required super.remaining,
     required super.unexpanded,
     required super.isLastParcel,
+    super.combinedParcels,
   });
 
   factory PackingScanModel.fromJson(Map<String, dynamic> json) {
@@ -50,6 +51,9 @@ class PackingScanModel extends PackingScan {
               barcodeId: e['barcodeId'] as String?,
               remainingQty: e['remainingQty'] as int? ?? 0,
               imageUrl: e['imageUrl'] as String?,
+              parcelId: e['parcelId'] as int,
+              externalOrderId: e['externalOrderId'] as String? ?? '',
+              sellerName: e['sellerName'] as String?,
             ),
           )
           .toList(),
@@ -64,6 +68,17 @@ class PackingScanModel extends PackingScan {
           )
           .toList(),
       isLastParcel: json['isLastParcel'] as bool? ?? false,
+      combinedParcels: _maps(json['combinedParcels'])
+          .map(
+            (e) => PackingCombinedParcel(
+              parcelId: e['parcelId'] as int,
+              externalOrderId: e['externalOrderId'] as String? ?? '',
+              sellerName: e['sellerName'] as String?,
+              marketDirectDelivery: e['marketDirectDelivery'] as bool? ?? false,
+              isLastParcel: e['isLastParcel'] as bool? ?? false,
+            ),
+          )
+          .toList(),
     );
   }
 }
