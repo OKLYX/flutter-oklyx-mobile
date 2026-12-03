@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:flutter_oklyn_mobile/core/error/exceptions.dart';
 import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_item.dart';
@@ -340,6 +341,21 @@ class OrderRepositoryImpl implements OrderRepository {
       return const Right(unit);
     } on DioException catch (e) {
       return Left(_serverFailure(e, 'Failed to delete the parcel'));
+    } on Exception catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> assignParcelCarrier(
+      List<int> parcelIds, String? carrierCode) async {
+    try {
+      await remoteDataSource.assignParcelCarrier(parcelIds, carrierCode);
+      return const Right(unit);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message, statusCode: e.statusCode));
+    } on DioException catch (e) {
+      return Left(_serverFailure(e, 'Failed to assign the carrier'));
     } on Exception catch (e) {
       return Left(ServerFailure(e.toString()));
     }

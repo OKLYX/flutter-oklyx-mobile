@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_oklyn_mobile/core/constants/app_constants.dart';
+import 'package:flutter_oklyn_mobile/core/error/exceptions.dart';
 import '../models/cancel_reason_option.dart';
 import '../models/elevenst_cancel_request.dart';
 import '../models/elevenst_choices.dart';
@@ -112,6 +113,10 @@ abstract class OrderRemoteDataSource {
   /// DELETE by parcel id — removes one extra parcel invoice record
   /// (FEATURE_2611_35 D19 · D22).
   Future<void> deleteParcel(int parcelId);
+
+  /// PUT body: {"parcelIds", "carrierCode"} — a carrier picked by hand;
+  /// null = back to 「택배사 모름」 (FEATURE_2612_01 R1 · D17).
+  Future<void> assignParcelCarrier(List<int> parcelIds, String? carrierCode);
 
   /// POST /api/admin/elevenst-cancel-requests/{id}/reject
   /// body: {"deliveryCompanyCode","invoiceNumber","sendDate":"yyyy-MM-dd"} (D38).
@@ -504,6 +509,25 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
   @override
   Future<void> deleteParcel(int parcelId) async {
     await dio.delete('/api/admin/shipment-parcels/$parcelId');
+  }
+
+  @override
+  Future<void> assignParcelCarrier(
+      List<int> parcelIds, String? carrierCode) async {
+    final response = await dio.put(
+      '/api/admin/shipment-parcels/carrier',
+      data: {'parcelIds': parcelIds, 'carrierCode': carrierCode},
+    );
+    // DioClient lets 4xx through (validateStatus < 500) — turn it into
+    // ServerException so the 400 text reaches the screen.
+    final code = response.statusCode ?? 0;
+    if (code < 200 || code >= 300) {
+      final body = response.data;
+      final message = body is Map && body['message'] is String
+          ? body['message'] as String
+          : '';
+      throw ServerException(message, statusCode: code);
+    }
   }
 
   @override

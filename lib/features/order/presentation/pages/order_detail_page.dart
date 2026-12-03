@@ -44,6 +44,7 @@ import '../widgets/lotteon_invoice_edit_sheet.dart';
 import '../widgets/lotteon_order_sections.dart';
 import '../widgets/internal_stage_badge.dart';
 import '../widgets/order_next_step_card.dart';
+import '../widgets/parcel_carrier_sheet.dart';
 import '../bloc/order_refresh_bloc.dart';
 import '../bloc/order_refresh_event.dart';
 import '../bloc/order_refresh_state.dart';
@@ -400,6 +401,7 @@ class OrderDetailPage extends StatelessWidget {
                           canEditParcels: detailState.detail?.admin == true,
                           canRegisterMarketDirect:
                               detailState.detail?.admin == true && isCoupang,
+                          canPickCarrier: detailState.detail?.admin == true,
                         ),
                       ],
                     ),
@@ -1316,12 +1318,15 @@ class _LinkText extends StatelessWidget {
 /// [canRegisterMarketDirect] = order history entry by an admin on a Coupang
 /// order: [실제 송장 등록(업체직송 처리)] above the chips for each
 /// 777777777777 representative (FEATURE_2612_02 D10 · D20).
+/// [canPickCarrier] = an admin (both entries): [택배사 고르기] when the
+/// shown parcel's carrierPickable is true (FEATURE_2612_01 R11).
 class _ParcelListCard extends StatelessWidget {
   final OrderDetailState state;
   final void Function(OrderDetailParcel parcel)? onChangeBox;
   final bool cancelled;
   final bool canEditParcels;
   final bool canRegisterMarketDirect;
+  final bool canPickCarrier;
 
   const _ParcelListCard({
     required this.state,
@@ -1329,6 +1334,7 @@ class _ParcelListCard extends StatelessWidget {
     this.cancelled = false,
     this.canEditParcels = false,
     this.canRegisterMarketDirect = false,
+    this.canPickCarrier = false,
   });
 
   /// Confirm, then delete one extra parcel invoice (FEATURE_2611_35 D19 ·
@@ -1354,6 +1360,36 @@ class _ParcelListCard extends StatelessWidget {
     }
     if (error == null) {
       showSuccessToast(context, '송장을 지웠습니다.');
+    } else {
+      showErrorToast(context, error);
+    }
+  }
+
+  /// Opens the carrier picker of the shown parcel and saves the choice
+  /// (FEATURE_2612_01 D10 ② · R12).
+  Future<void> _pickCarrier(
+    BuildContext context,
+    OrderDetailParcel parcel,
+    String platform,
+  ) async {
+    final cubit = context.read<OrderDetailCubit>();
+    final choice = await showParcelCarrierSheet(
+      context,
+      platform: platform,
+      currentCode: parcel.carrierCode,
+    );
+    if (choice == null ||
+        !context.mounted ||
+        cubit.isClosed ||
+        choice.carrierCode == parcel.carrierCode) {
+      return;
+    }
+    final error = await cubit.pickCarrier(parcel.parcelId, choice.carrierCode);
+    if (!context.mounted) {
+      return;
+    }
+    if (error == null) {
+      showSuccessToast(context, kParcelCarrierSaved);
     } else {
       showErrorToast(context, error);
     }
@@ -1402,6 +1438,7 @@ class _ParcelListCard extends StatelessWidget {
     final parcels = state.detail?.parcels ?? const <OrderDetailParcel>[];
     final shown = state.shownParcel;
     final changeBox = onChangeBox;
+    final platform = state.detail?.platform;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1455,7 +1492,21 @@ class _ParcelListCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _InfoRow('택배사', shown.carrierName ?? '-'),
+            if (canPickCarrier && shown.carrierPickable && platform != null)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _InfoRow('택배사', shown.carrierName ?? '-')),
+                  OutlinedButton(
+                    onPressed: state.acting
+                        ? null
+                        : () => _pickCarrier(context, shown, platform),
+                    child: const Text('택배사 고르기'),
+                  ),
+                ],
+              )
+            else
+              _InfoRow('택배사', shown.carrierName ?? '-'),
             _InfoRow('송장번호', shown.invoiceNumber),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1658,6 +1709,7 @@ class _PackingOrderDetail extends StatelessWidget {
                   _ParcelListCard(
                     state: state,
                     onChangeBox: (parcel) => _changeBox(context, parcel),
+                    canPickCarrier: detail.admin,
                   ),
                 ],
               );

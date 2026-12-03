@@ -94,6 +94,8 @@ class OrderDetailModel extends OrderDetail {
       marketDirectDelivery: json['marketDirectDelivery'] as bool? ?? false,
       marketDirectPlaceholder:
           json['marketDirectPlaceholder'] as bool? ?? false,
+      carrierCode: json['carrierCode'] as String?,
+      carrierPickable: json['carrierPickable'] as bool? ?? false,
     );
   }
 
