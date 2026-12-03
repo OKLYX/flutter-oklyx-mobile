@@ -49,6 +49,7 @@ abstract class ShippingLabelRepository {
     Map<String, dynamic>? elevenst,
     List<Map<String, dynamic>>? lotteonRecords,
     List<String> extraInvoiceNumbers = const [],
+    bool marketDirectDelivery = false,
   });
 
   /// 「내부 상품준비중」 접수시트 미리보기(FEATURE_2609_75 / D26).

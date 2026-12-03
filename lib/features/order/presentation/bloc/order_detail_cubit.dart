@@ -130,6 +130,17 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     return _afterAction(result, '나머지 상자 송장을 추가하지 못했습니다.');
   }
 
+  /// Registers the real invoice of a 777777777777 bundle, then reads again
+  /// (FEATURE_2612_02 D10). Returns null on success, otherwise the failure
+  /// text.
+  Future<String?> registerMarketDirectInvoice(int orderShipmentId,
+      String deliveryCompanyCode, String invoiceNumber) async {
+    emit(state.copyWith(acting: true));
+    final result = await useCase.registerMarketDirectInvoice(
+        orderShipmentId, deliveryCompanyCode, invoiceNumber);
+    return _afterAction(result, '실제 송장을 등록하지 못했습니다.');
+  }
+
   /// Deletes one extra parcel invoice, then reads again (FEATURE_2611_35
   /// D19 · D22). Returns null on success, otherwise the failure text.
   Future<String?> deleteParcel(int parcelId) async {

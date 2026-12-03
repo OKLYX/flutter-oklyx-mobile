@@ -182,7 +182,11 @@ class InvoiceEditInput {
 
 /// [송장 수정] 다이얼로그 — 택배사 드롭다운 + 송장번호. [저장]만 값을 돌려주고 [취소]는 null (FEATURE_2609_75 / D18).
 ///
-/// **사용처**: 현황 카드([ReservedShipmentRowTile]) · 「송장」(`StoredInvoiceSection`) — 두 곳이 같은 다이얼로그를 쓴다.
+/// Used by: the status card ([ReservedShipmentRowTile]) · 「송장」
+/// (`StoredInvoiceSection`) · 「실제 송장 등록(업체직송 처리)」 on the order
+/// detail (FEATURE_2612_02 D10) — all three share this dialog.
+/// [title] · [notice] · [confirmText] = the order-detail use only; the
+/// defaults keep the 「송장 수정」 dialog.
 /// [carrierCode]·[invoiceNumber] = 처음 채울 값(없으면 null — 택배사 미선택·빈 칸).
 /// ❌ 화면마다 송장 입력 다이얼로그 사본을 만들지 말 것.
 class InvoiceEditDialog extends StatefulWidget {
@@ -194,12 +198,19 @@ class InvoiceEditDialog extends StatefulWidget {
   /// (the 「송장」 card only — FEATURE_2611_35 D13 · R7).
   final List<String>? extraInvoiceNumbers;
 
+  final String title;
+  final String? notice;
+  final String confirmText;
+
   const InvoiceEditDialog({
     super.key,
     required this.options,
     required this.carrierCode,
     required this.invoiceNumber,
     this.extraInvoiceNumbers,
+    this.title = '송장 수정',
+    this.notice,
+    this.confirmText = '저장',
   });
 
   @override
@@ -233,10 +244,14 @@ class _InvoiceEditDialogState extends State<InvoiceEditDialog> {
     final canSave =
         _carrierCode != null && _invoiceController.text.trim().isNotEmpty;
     return AlertDialog(
-      title: const Text('송장 수정'),
+      title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.notice != null) ...[
+            Text(widget.notice!, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+          ],
           DropdownButtonFormField<String>(
             value: _carrierCode,
             isExpanded: true,
@@ -280,7 +295,7 @@ class _InvoiceEditDialogState extends State<InvoiceEditDialog> {
                       ? null
                       : parseInvoiceLines(_extraController.text)))
               : null,
-          child: const Text('저장'),
+          child: Text(widget.confirmText),
         ),
       ],
     );
