@@ -69,6 +69,12 @@ class PackingRemainingItem {
   final int remainingQty;
   final String? imageUrl;
 
+  /// The parcel row of this line — one of [PackingScan.combinedParcels] when
+  /// bundles share the invoice (FEATURE_2612_02 D8).
+  final int parcelId;
+  final String externalOrderId;
+  final String? sellerName;
+
   const PackingRemainingItem({
     required this.orderLineId,
     required this.itemName,
@@ -77,6 +83,9 @@ class PackingRemainingItem {
     required this.barcodeId,
     required this.remainingQty,
     required this.imageUrl,
+    required this.parcelId,
+    required this.externalOrderId,
+    this.sellerName,
   });
 }
 
@@ -95,6 +104,24 @@ class PackingUnexpanded {
   });
 }
 
+/// One parcel row opened together by a scan (FEATURE_2612_02 D8 · D16) —
+/// server PackingScanResponse.CombinedParcelView.
+class PackingCombinedParcel {
+  final int parcelId;
+  final String externalOrderId;
+  final String? sellerName;
+  final bool marketDirectDelivery;
+  final bool isLastParcel;
+
+  const PackingCombinedParcel({
+    required this.parcelId,
+    required this.externalOrderId,
+    required this.marketDirectDelivery,
+    required this.isLastParcel,
+    this.sellerName,
+  });
+}
+
 /// `GET /api/admin/packing/scan` result.
 class PackingScan {
   final PackingParcel parcel;
@@ -106,12 +133,17 @@ class PackingScan {
   /// into this box.
   final bool isLastParcel;
 
+  /// Every parcel row opened together — empty for a single row; scanned row
+  /// first (FEATURE_2612_02 D8).
+  final List<PackingCombinedParcel> combinedParcels;
+
   const PackingScan({
     required this.parcel,
     required this.order,
     required this.remaining,
     required this.unexpanded,
     required this.isLastParcel,
+    this.combinedParcels = const [],
   });
 }
 
