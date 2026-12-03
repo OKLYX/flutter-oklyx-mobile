@@ -26,4 +26,8 @@ class ShippingCostUseCase {
           unit: unit,
           sellerId: sellerId,
           accountId: accountId);
+
+  Future<Either<Failure, List<ShippingCostUnknownRow>>> getUnknownAmounts(
+          ShippingCostUnknownQuery query) =>
+      repository.getUnknownAmounts(query);
 }

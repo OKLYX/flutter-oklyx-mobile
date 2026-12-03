@@ -15,4 +15,7 @@ abstract class ShippingCostRepository {
     int? sellerId,
     int? accountId,
   });
+
+  Future<Either<Failure, List<ShippingCostUnknownRow>>> getUnknownAmounts(
+      ShippingCostUnknownQuery query);
 }

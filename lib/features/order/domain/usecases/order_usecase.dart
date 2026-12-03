@@ -147,6 +147,10 @@ class OrderUseCase {
   Future<Either<Failure, Unit>> deleteParcel(int parcelId) =>
       repository.deleteParcel(parcelId);
 
+  Future<Either<Failure, Unit>> assignParcelCarrier(
+          List<int> parcelIds, String? carrierCode) =>
+      repository.assignParcelCarrier(parcelIds, carrierCode);
+
   /// [취소 거부] — carrier · invoice · date sent 'yyyy-MM-dd' (D38).
   Future<Either<Failure, Unit>> rejectElevenstCancel(
     int requestId, {

@@ -19,6 +19,9 @@ import 'package:flutter_oklyn_mobile/features/settlement/presentation/pages/payo
 import 'package:flutter_oklyn_mobile/features/settlement/presentation/pages/payout_list_page.dart';
 import '../../features/shipping_cost/presentation/pages/'
     'shipping_cost_page.dart';
+import '../../features/shipping_cost/presentation/pages/'
+    'shipping_cost_unknown_page.dart';
+import '../../features/shipping_cost/domain/entities/shipping_cost.dart';
 import 'package:flutter_oklyn_mobile/features/category/presentation/bloc/category_list_bloc.dart';
 import 'package:flutter_oklyn_mobile/features/category/presentation/bloc/category_list_event.dart';
 import 'package:flutter_oklyn_mobile/features/category/presentation/bloc/category_detail_bloc.dart';
@@ -298,6 +301,27 @@ class AppRouter {
       pageBuilder: (context, state) => const NoTransitionPage(
         child: ShippingCostPage(),
       ),
+      // extra = the tapped range (FEATURE_2612_01 R8) · the tapped parcel id
+      // (R10).
+      routes: [
+        GoRoute(
+          name: Routes.shippingCostUnknowns,
+          path: 'unknown-amounts',
+          pageBuilder: (context, state) => NoTransitionPage(
+            child: ShippingCostUnknownPage(
+                query: state.extra as ShippingCostUnknownQuery?),
+          ),
+          routes: [
+            GoRoute(
+              name: Routes.shippingCostUnknownOrderDetail,
+              path: 'order-detail',
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: OrderDetailPage.packing(parcelId: state.extra as int?),
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
     GoRoute(
       name: Routes.settlementPayouts,

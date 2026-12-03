@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_oklyn_mobile/config/router/routes.dart';
 import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
 import 'package:flutter_oklyn_mobile/core/utils/platform_display.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_card.dart';
@@ -20,6 +22,8 @@ import '../bloc/shipping_cost_cubit.dart';
 /// Two views: seller · channel (「전체」 → seller → its channels) and date
 /// (「전체」 → one card per day or month). Every number is the server's; the
 /// date view 「전체」 card only adds the rows up.
+/// A non-zero 「금액 모름」 line opens its parcel list (FEATURE_2612_01 D2
+/// · R8); the counts are read again on the way back.
 class ShippingCostPage extends StatelessWidget {
   const ShippingCostPage({super.key});
 
@@ -86,7 +90,7 @@ class _ShippingCostView extends StatelessWidget {
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
-                ..._body(state),
+                ..._body(context, state),
               ],
             );
           },
@@ -153,7 +157,13 @@ class _ShippingCostView extends StatelessWidget {
   }
 
   /// Loading · failure · empty text, otherwise the cards.
-  static List<Widget> _body(ShippingCostState state) {
+  static List<Widget> _body(BuildContext context, ShippingCostState state) {
+    VoidCallback open(ShippingCostUnknownQuery q) => () async {
+          await context.pushNamed(Routes.shippingCostUnknowns, extra: q);
+          if (context.mounted) {
+            await context.read<ShippingCostCubit>().load();
+          }
+        };
     if (state.loading) {
       return const [Center(child: CircularProgressIndicator())];
     }
@@ -164,25 +174,56 @@ class _ShippingCostView extends StatelessWidget {
     if (state.byDate) {
       final total = sumShippingCostCounts(state.dateRows.map((r) => r.counts));
       return _separated([
-        _CountsCard(title: '전체', counts: total),
+        _CountsCard(
+            title: '전체',
+            counts: total,
+            onUnknownTap: open(ShippingCostUnknownQuery(
+                from: state.from,
+                to: state.to,
+                sellerId: state.sellerId,
+                accountId: state.accountId))),
         for (final row in state.dateRows)
-          _CountsCard(title: row.period, counts: row.counts),
+          _CountsCard(
+              title: row.period,
+              counts: row.counts,
+              onUnknownTap: open(unknownPeriodQuery(
+                  period: row.period,
+                  unit: state.unit,
+                  from: state.from,
+                  to: state.to,
+                  sellerId: state.sellerId,
+                  accountId: state.accountId))),
       ]);
     }
     if (byChannel == null || byChannel.sellers.isEmpty) {
       return const [AppEmpty('이 기간에 센 송장이 없습니다.')];
     }
     return _separated([
-      _CountsCard(title: '전체', counts: byChannel.total),
+      _CountsCard(
+          title: '전체',
+          counts: byChannel.total,
+          onUnknownTap: open(
+              ShippingCostUnknownQuery(from: state.from, to: state.to))),
       for (final seller in byChannel.sellers) ...[
-        _CountsCard(title: seller.sellerName, counts: seller.counts),
+        _CountsCard(
+            title: seller.sellerName,
+            counts: seller.counts,
+            onUnknownTap: open(ShippingCostUnknownQuery(
+                from: state.from,
+                to: state.to,
+                sellerId: seller.sellerId))),
         for (final channel in seller.channels)
           Padding(
             padding: const EdgeInsets.only(left: 16),
             child: _CountsCard(
                 title: salesChannelLabel(
                     channel.platform, channel.accountAlias),
-                counts: channel.counts),
+                counts: channel.counts,
+                onUnknownTap: open(ShippingCostUnknownQuery(
+                    from: state.from,
+                    to: state.to,
+                    sellerId: seller.sellerId,
+                    accountId: channel.accountId))),
           ),
       ],
     ]);
@@ -200,8 +241,10 @@ class _ShippingCostView extends StatelessWidget {
 class _CountsCard extends StatelessWidget {
   final String title;
   final ShippingCostCounts counts;
+  final VoidCallback? onUnknownTap;
 
-  const _CountsCard({required this.title, required this.counts});
+  const _CountsCard(
+      {required this.title, required this.counts, this.onUnknownTap});
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -213,7 +256,17 @@ class _CountsCard extends StatelessWidget {
             Text('송장 건수 ${formatParcelCount(counts.packedCount)}건'),
             Text('택배사에 낼 금액(부가세 포함) '
                 '${formatMoney(counts.amount)}원'),
-            Text('금액 모름 ${formatParcelCount(counts.unknownAmountCount)}건'),
+            if (counts.unknownAmountCount > 0 && onUnknownTap != null)
+              InkWell(
+                onTap: onUnknownTap,
+                child: Text(
+                    '금액 모름 ${formatParcelCount(counts.unknownAmountCount)}건',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        decoration: TextDecoration.underline)),
+              )
+            else
+              Text('금액 모름 ${formatParcelCount(counts.unknownAmountCount)}건'),
             Text('포장 작업 안 거친 송장 '
                 '${formatParcelCount(counts.unpackedCount)}건'),
           ],

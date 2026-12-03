@@ -98,6 +98,14 @@ class OrderDetailParcel {
   /// 「실제 송장 등록(업체직송 처리)」 button (FEATURE_2612_02 D20).
   final bool marketDirectPlaceholder;
 
+  /// Marketplace carrier code — the current value of the carrier picker
+  /// (FEATURE_2612_01 §3-3).
+  final String? carrierCode;
+
+  /// True = an admin may pick this parcel's carrier (FEATURE_2612_01 R2) —
+  /// never recomputed in the app.
+  final bool carrierPickable;
+
   const OrderDetailParcel({
     required this.parcelId,
     required this.invoiceNumber,
@@ -112,6 +120,8 @@ class OrderDetailParcel {
     this.representative = false,
     this.marketDirectDelivery = false,
     this.marketDirectPlaceholder = false,
+    this.carrierCode,
+    this.carrierPickable = false,
   });
 
   /// 「구분」 row text (FEATURE_2611_35 R16).
