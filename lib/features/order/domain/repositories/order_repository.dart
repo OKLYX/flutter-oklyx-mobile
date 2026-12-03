@@ -121,6 +121,10 @@ abstract class OrderRepository {
   /// Deletes one extra parcel invoice (FEATURE_2611_35 D19 · D22).
   Future<Either<Failure, Unit>> deleteParcel(int parcelId);
 
+  /// FEATURE_2612_01 R1 · D17 — null = 「택배사 모름」.
+  Future<Either<Failure, Unit>> assignParcelCarrier(
+      List<int> parcelIds, String? carrierCode);
+
   /// [취소 거부] (D38) — carrier · invoice · 'yyyy-MM-dd'.
   Future<Either<Failure, Unit>> rejectElevenstCancel(
     int requestId, {

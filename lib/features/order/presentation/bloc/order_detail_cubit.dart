@@ -5,6 +5,7 @@ import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 
 import '../../domain/entities/order_detail.dart';
 import '../../domain/usecases/order_usecase.dart';
+import '../widgets/parcel_carrier_sheet.dart';
 
 /// State of the shared order detail (FEATURE_2611_07 / D18 · D23 · D28).
 class OrderDetailState {
@@ -147,6 +148,15 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     emit(state.copyWith(acting: true));
     final result = await useCase.deleteParcel(parcelId);
     return _afterAction(result, '송장을 지우지 못했습니다.');
+  }
+
+  /// Saves a carrier picked on the shown parcel, then re-reads the detail
+  /// (FEATURE_2612_01 D10 ② · R12). Returns the failure text, null = saved.
+  Future<String?> pickCarrier(int parcelId, String? carrierCode) async {
+    emit(state.copyWith(acting: true));
+    final result =
+        await useCase.assignParcelCarrier([parcelId], carrierCode);
+    return _afterAction(result, kParcelCarrierSaveFailed);
   }
 
   Future<String?> _afterAction(
