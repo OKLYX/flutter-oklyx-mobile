@@ -43,3 +43,20 @@ ShippingCostDateRow shippingCostDateRowFromJson(Map<String, dynamic> json) =>
       period: json['period']?.toString() ?? '',
       counts: shippingCostCountsFromJson(_obj(json['counts'])),
     );
+
+ShippingCostUnknownRow shippingCostUnknownRowFromJson(
+        Map<String, dynamic> json) =>
+    ShippingCostUnknownRow(
+      parcelId: (json['parcelId'] as num?)?.toInt() ?? 0,
+      packedDate: json['packedDate']?.toString() ?? '',
+      sellerName: json['sellerName']?.toString() ?? '',
+      platform: json['platform']?.toString() ?? '',
+      accountAlias: json['accountAlias']?.toString(),
+      externalOrderId: json['externalOrderId']?.toString() ?? '',
+      invoiceNumber: json['invoiceNumber']?.toString() ?? '',
+      carrierCode: json['carrierCode']?.toString(),
+      carrierName: json['carrierName']?.toString(),
+      reason: json['reason']?.toString() ?? '',
+      reasonText: json['reasonText']?.toString() ?? '',
+      carrierPickable: json['carrierPickable'] == true,
+    );
