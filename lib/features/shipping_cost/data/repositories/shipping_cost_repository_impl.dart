@@ -36,6 +36,11 @@ class ShippingCostRepositoryImpl implements ShippingCostRepository {
           sellerId: sellerId,
           accountId: accountId));
 
+  @override
+  Future<Either<Failure, List<ShippingCostUnknownRow>>> getUnknownAmounts(
+          ShippingCostUnknownQuery query) =>
+      _guard(() => remoteDataSource.getUnknownAmounts(query));
+
   static Future<Either<Failure, T>> _guard<T>(
       Future<T> Function() call) async {
     try {

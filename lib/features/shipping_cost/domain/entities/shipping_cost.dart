@@ -102,3 +102,78 @@ ShippingCostCounts sumShippingCostCounts(Iterable<ShippingCostCounts> rows) {
     unpackedCount: unpackedCount,
   );
 }
+
+/// Range of one tapped 「금액 모름」 number (FEATURE_2612_01 R8).
+class ShippingCostUnknownQuery {
+  final String from;
+  final String to;
+  final int? sellerId;
+  final int? accountId;
+
+  const ShippingCostUnknownQuery({
+    required this.from,
+    required this.to,
+    this.sellerId,
+    this.accountId,
+  });
+}
+
+/// One 「금액 모름」 parcel (FEATURE_2612_01 §3-4).
+class ShippingCostUnknownRow {
+  final int parcelId;
+  final String packedDate;
+  final String sellerName;
+  final String platform;
+  final String? accountAlias;
+  final String externalOrderId;
+  final String invoiceNumber;
+  final String? carrierCode;
+  final String? carrierName;
+  final String reason;
+  final String reasonText;
+  final bool carrierPickable;
+
+  const ShippingCostUnknownRow({
+    required this.parcelId,
+    required this.packedDate,
+    required this.sellerName,
+    required this.platform,
+    required this.accountAlias,
+    required this.externalOrderId,
+    required this.invoiceNumber,
+    required this.carrierCode,
+    required this.carrierName,
+    required this.reason,
+    required this.reasonText,
+    required this.carrierPickable,
+  });
+}
+
+/// The day or the month (cut to the period) of a date card (FEATURE_2612_01
+/// R8).
+ShippingCostUnknownQuery unknownPeriodQuery({
+  required String period,
+  required ShippingCostUnit unit,
+  required String from,
+  required String to,
+  int? sellerId,
+  int? accountId,
+}) {
+  if (unit == ShippingCostUnit.day) {
+    return ShippingCostUnknownQuery(
+        from: period, to: period, sellerId: sellerId, accountId: accountId);
+  }
+  final parts = period.split('-');
+  final year = int.parse(parts[0]);
+  final month = int.parse(parts[1]);
+  // Day 0 of the next month = the last day of this month (leap years too).
+  final lastDay = DateTime(year, month + 1, 0).day;
+  final monthStart = '$period-01';
+  final monthEnd = '$period-${lastDay.toString().padLeft(2, '0')}';
+  return ShippingCostUnknownQuery(
+    from: monthStart.compareTo(from) > 0 ? monthStart : from,
+    to: monthEnd.compareTo(to) < 0 ? monthEnd : to,
+    sellerId: sellerId,
+    accountId: accountId,
+  );
+}

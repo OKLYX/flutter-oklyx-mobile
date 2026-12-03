@@ -23,6 +23,9 @@ class Routes {
   static const String salesByChannel = 'salesByChannel';
   static const String salesByProduct = 'salesByProduct';
   static const String shippingCosts = 'shippingCosts';
+  static const String shippingCostUnknowns = 'shippingCostUnknowns';
+  static const String shippingCostUnknownOrderDetail =
+      'shippingCostUnknownOrderDetail';
   static const String userRegister = 'userRegister';
   static const String userManage = 'userManage';
   static const String userEdit = 'userEdit';
@@ -96,6 +99,10 @@ class Routes {
   static const String stockPackingOrderDetailPath = '/stock/packing/order-detail';
   static const String settlementPayoutsPath = '/settlement/payouts';
   static const String shippingCostsPath = '/settlement/shipping-costs';
+  static const String shippingCostUnknownsPath =
+      '/settlement/shipping-costs/unknown-amounts';
+  static const String shippingCostUnknownOrderDetailPath =
+      '/settlement/shipping-costs/unknown-amounts/order-detail';
   static const String salesSummaryPath = '/sales/summary';
 
   /// query = `from` · `to` (`yyyy-MM-dd`) · `accountId` — all optional.

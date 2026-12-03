@@ -3,8 +3,8 @@ import 'package:flutter_oklyn_mobile/core/error/exceptions.dart';
 import '../models/shipping_cost_json.dart';
 import '../../domain/entities/shipping_cost.dart';
 
-/// `/api/admin/shipping-costs/**` lookups (FEATURE_2611_35 PLAN §3-1 ⑦ ⑧).
-/// Both paths are ADMIN only.
+/// `/api/admin/shipping-costs/**` lookups (FEATURE_2611_35 PLAN §3-1 ⑦ ⑧ ·
+/// FEATURE_2612_01 ②). Every path is ADMIN only.
 ///
 /// - `DioClient` lets every status below 500 through — [_ensureOk] turns a
 ///   non-2xx status into a [ServerException] with the envelope `message` and
@@ -49,6 +49,25 @@ class ShippingCostRemoteDataSource {
     return data is List
         ? data.whereType<Json>().map(shippingCostDateRowFromJson).toList()
         : <ShippingCostDateRow>[];
+  }
+
+  /// GET `…/unknown-amounts` (FEATURE_2612_01 ②) — the 「금액 모름」
+  /// parcels of one tapped number.
+  Future<List<ShippingCostUnknownRow>> getUnknownAmounts(
+      ShippingCostUnknownQuery query) async {
+    final response = _ensureOk(await dio.get<dynamic>(
+      '/api/admin/shipping-costs/unknown-amounts',
+      queryParameters: <String, dynamic>{
+        'from': query.from,
+        'to': query.to,
+        if (query.sellerId != null) 'sellerId': query.sellerId,
+        if (query.accountId != null) 'accountId': query.accountId,
+      },
+    ));
+    final data = _data(response);
+    return data is List
+        ? data.whereType<Json>().map(shippingCostUnknownRowFromJson).toList()
+        : <ShippingCostUnknownRow>[];
   }
 
   static Object? _data(Response<dynamic> response) {

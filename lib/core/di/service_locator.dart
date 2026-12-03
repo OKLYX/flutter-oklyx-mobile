@@ -189,6 +189,8 @@ import '../../features/shipping_cost/'
     'domain/usecases/shipping_cost_usecase.dart';
 import '../../features/shipping_cost/'
     'presentation/bloc/shipping_cost_cubit.dart';
+import '../../features/shipping_cost/'
+    'presentation/bloc/shipping_cost_unknown_cubit.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/datasources/settlement_remote_datasource.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/repositories/settlement_repository_impl.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/domain/repositories/settlement_repository.dart';
@@ -1505,6 +1507,12 @@ void _registerSalesServices() {
   );
   getIt.registerFactory<ShippingCostCubit>(
     () => ShippingCostCubit(useCase: getIt<ShippingCostUseCase>()),
+  );
+  getIt.registerFactory<ShippingCostUnknownCubit>(
+    () => ShippingCostUnknownCubit(
+      useCase: getIt<ShippingCostUseCase>(),
+      orderUseCase: getIt<OrderUseCase>(),
+    ),
   );
 }
 
