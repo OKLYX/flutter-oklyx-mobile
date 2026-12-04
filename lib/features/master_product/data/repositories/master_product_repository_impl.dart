@@ -628,4 +628,38 @@ class MasterProductRepositoryImpl implements MasterProductRepository {
         await supportDataSource.clearGrandTotalOmitted(code);
         return unit;
       });
+
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> soldOut(
+          List<int> masterIds) =>
+      _guard(() => masterDataSource.soldOut(masterIds));
+
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> releaseSoldOut(
+          List<int> masterIds) =>
+      _guard(() => masterDataSource.releaseSoldOut(masterIds));
+
+  @override
+  Future<Either<Failure, MasterUnitStocks>> getUnitStocks(int id) =>
+      _guard(() => masterDataSource.getUnitStocks(id));
+
+  @override
+  Future<Either<Failure, MasterStockResult>> saveUnitStocks(
+          int id, List<MasterUnitInput> units,
+          {required bool release}) =>
+      _guard(() =>
+          masterDataSource.saveUnitStocks(id, units, release: release));
+
+  @override
+  Future<Either<Failure, MasterStockResult>> changeStockMode(
+          int id, MasterStockMode mode,
+          {List<MasterUnitInput>? units}) =>
+      _guard(() => masterDataSource.changeStockMode(id, mode, units: units));
+
+  @override
+  Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
+          int id, int listingId,
+          {List<MasterUnitInput>? units}) =>
+      _guard(() => masterDataSource.releaseChannelSoldOut(id, listingId,
+          units: units));
 }

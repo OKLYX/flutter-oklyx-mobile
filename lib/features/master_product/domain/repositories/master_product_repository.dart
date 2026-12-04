@@ -408,4 +408,29 @@ abstract class MasterProductRepository {
 
   /// S28 — FEATURE_2610_34 / D20.
   Future<Either<Failure, Unit>> clearGrandTotalOmitted(String code);
+
+  /// FEATURE_2612_03 E1
+  Future<Either<Failure, List<MasterStockResult>>> soldOut(List<int> masterIds);
+
+  /// FEATURE_2612_03 E2
+  Future<Either<Failure, List<MasterStockResult>>> releaseSoldOut(
+      List<int> masterIds);
+
+  /// FEATURE_2612_03 E3
+  Future<Either<Failure, MasterUnitStocks>> getUnitStocks(int id);
+
+  /// FEATURE_2612_03 E4
+  Future<Either<Failure, MasterStockResult>> saveUnitStocks(
+      int id, List<MasterUnitInput> units,
+      {required bool release});
+
+  /// FEATURE_2612_03 E5
+  Future<Either<Failure, MasterStockResult>> changeStockMode(
+      int id, MasterStockMode mode,
+      {List<MasterUnitInput>? units});
+
+  /// FEATURE_2612_03 E6
+  Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
+      int id, int listingId,
+      {List<MasterUnitInput>? units});
 }
