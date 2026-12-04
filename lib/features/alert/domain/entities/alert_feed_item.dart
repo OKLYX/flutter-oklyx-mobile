@@ -11,7 +11,8 @@ library;
 enum AlertType {
   order('ORDER'),
   claim('CLAIM'),
-  inquiry('INQUIRY');
+  inquiry('INQUIRY'),
+  stockShortage('STOCK_SHORTAGE');
 
   /// 서버가 주고받는 값. 화면 라벨이 아니다.
   final String wireValue;
@@ -33,6 +34,7 @@ class AlertFeedItem {
   final AlertType alertType;
 
   /// ORDER = 주문 id(라인 id 아님, D5) · CLAIM = 클레임 id · INQUIRY = 문의 id.
+  /// STOCK_SHORTAGE = the order line to open (FEATURE_2612_03 D52).
   final int refId;
 
   /// ORDER 의 주문번호. 다른 타입은 참고용이다.

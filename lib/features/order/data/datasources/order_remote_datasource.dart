@@ -181,6 +181,10 @@ abstract class OrderRemoteDataSource {
   Future<List<LotteonInvoiceRecords>> getLotteonInvoiceRecords(
       int orderItemId);
 
+  /// GET /api/orders/lines/{orderLineId} — one order line as a list row
+  /// (FEATURE_2612_03 D52). Errors are thrown as [DioException].
+  Future<OrderModel> getOrderRow(int orderLineId);
+
   /// GET /api/orders/lines/{orderLineId}/detail — the shared order detail of
   /// the order this line belongs to (FEATURE_2611_07 / D30 ①, any logged-in
   /// user). Errors are thrown as [DioException].
@@ -760,6 +764,13 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
     return data
         .map((e) => LotteonInvoiceRecords.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<OrderModel> getOrderRow(int orderLineId) async {
+    final response = await dio.get('/api/orders/lines/$orderLineId');
+    return OrderModel.fromJson(
+        response.data['data'] as Map<String, dynamic>);
   }
 
   @override

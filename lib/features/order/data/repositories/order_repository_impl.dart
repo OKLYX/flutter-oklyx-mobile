@@ -510,6 +510,11 @@ class OrderRepositoryImpl implements OrderRepository {
           '발송 기록을 불러오지 못했습니다.');
 
   @override
+  Future<Either<Failure, OrderItem>> getOrderRow(int orderLineId) =>
+      _call(() => remoteDataSource.getOrderRow(orderLineId),
+          '주문을 불러오지 못했습니다.');
+
+  @override
   Future<Either<Failure, OrderDetail>> getOrderDetail(int orderLineId) =>
       _call(() => remoteDataSource.getOrderDetail(orderLineId),
           '주문 상세를 불러오지 못했습니다.');
