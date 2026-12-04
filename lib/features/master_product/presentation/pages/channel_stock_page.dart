@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/entities/listing_registration.dart';
+import '../../domain/entities/master_product.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/usecases/master_product_usecase.dart';
+import '../logic/master_stock_format.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/master_tool_args.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/utils/failure_text.dart';
+import '../widgets/unit_stock_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/scaffold_with_nav_bar.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
@@ -35,8 +38,12 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 /// stay (a failed line = saved, the market refused).
 /// ⚠️ `needsResync` (other platforms, not DRAFT) stays open with a notice
 /// after saving.
+/// FEATURE_2612_03: stockMode decides the row — alwaysStocked =
+/// [판매중]/[품절] (legacy numbers keep the field), actual = text only (D45);
+/// channel-only rows keep the field. [이 채널 품절] = 0 for every active
+/// row; [품절 해제] = E6.
 class ChannelStockPage extends StatefulWidget {
-  final ChannelOptionsArgs args;
+  final ChannelStockArgs args;
 
   const ChannelStockPage({required this.args, super.key});
 
@@ -58,6 +65,9 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
   String _notice = '';
   bool? _result;
   ChannelStockUpdateResult? _saveResult;
+  // FEATURE_2612_03: 'SOLD_OUT' · 'RELEASE' · null.
+  String? _stockBusy;
+  MasterStockResult? _stockResult;
 
   @override
   void initState() {
@@ -197,10 +207,110 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     );
   }
 
+  // FEATURE_2612_03 / D4 · D38: [이 채널 품절] = the existing bulk PUT with
+  // 0 for every active option of this listing. The page stays open.
+  Future<void> _handleChannelSoldOut() async {
+    setState(() {
+      _stockBusy = 'SOLD_OUT';
+      _error = '';
+      _saveResult = null;
+      _stockResult = null;
+    });
+    final res = await _useCase.setOptionStocks(
+      widget.args.listingId,
+      [
+        for (final r in _rows)
+          OptionStockChange(optionId: r.optionId, stockQuantity: 0),
+      ],
+    );
+    if (!mounted) {
+      return;
+    }
+    res.fold(
+      (failure) => setState(() {
+        _error = failureText(failure, '품절 처리에 실패했습니다.');
+        _stockBusy = null;
+      }),
+      (saved) {
+        _result = true;
+        setState(() {
+          _applyOptions(saved.listing.options);
+          if (saved.listing.needsResync == true) {
+            _notice = '등록된 셀입니다 — 마켓 반영은 [수정 요청]이 필요합니다.';
+          } else {
+            _saveResult = saved;
+          }
+          _stockBusy = null;
+        });
+      },
+    );
+  }
+
+  // [품절 해제] — an actual-stock master that is sold out needs unit stocks.
+  Future<void> _handleRelease() async {
+    final args = widget.args;
+    if (args.stockMode == MasterStockMode.actual && args.masterSoldOut) {
+      final units = await showUnitStockSheet(
+        context,
+        masterId: args.masterId,
+        submitLabel: '품절 해제',
+      );
+      if (units == null || !mounted) {
+        return;
+      }
+      await _runRelease(units);
+      return;
+    }
+    await _runRelease(null);
+  }
+
+  // The only E6 call of this page.
+  Future<void> _runRelease(List<MasterUnitInput>? units) async {
+    setState(() {
+      _stockBusy = 'RELEASE';
+      _error = '';
+      _stockResult = null;
+    });
+    final res = await _useCase.releaseChannelSoldOut(
+      widget.args.masterId,
+      widget.args.listingId,
+      units: units,
+    );
+    if (!mounted) {
+      return;
+    }
+    final failure = res.fold((f) => f, (_) => null);
+    if (failure != null) {
+      setState(() {
+        _error = failureText(failure, '품절 해제에 실패했습니다.');
+        _stockBusy = null;
+      });
+      return;
+    }
+    _result = true;
+    setState(() {
+      _stockResult = res.toNullable();
+      _stockBusy = null;
+    });
+    await _load();
+  }
+
+  void _setDraft(int optionId, String value) {
+    setState(() => _draft = {..._draft, optionId: value});
+    _controllerFor(optionId).text = value;
+  }
+
+  bool _isLinked(ListingOptionSummary r) =>
+      r.masterOptionId != null && r.channelOnly != true;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final saveResult = _saveResult;
+    final stockResult = _stockResult;
+    final actual = widget.args.stockMode == MasterStockMode.actual;
+    final hasChannelOnly = _rows.any((r) => !_isLinked(r));
+    final stockLocked = _isLoading || _isSaving || _stockBusy != null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -222,6 +332,17 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
             if (_error.isNotEmpty) ...[
               AppErrorBox(message: _error),
               const SizedBox(height: 16),
+            ],
+            if (stockResult != null) ...[
+              for (final line in masterStockResultLines([stockResult])) ...[
+                _Banner(
+                  text: line,
+                  background: scheme.surfaceContainerLow,
+                  foreground: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 4),
+              ],
+              const SizedBox(height: 12),
             ],
             if (_notice.isNotEmpty) ...[
               _Banner(
@@ -269,14 +390,42 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
             else if (_rows.isEmpty)
               const AppEmpty('이 채널에 재고를 설정할 활성 옵션이 없습니다.')
             else ...[
-              Text(
-                '비우면 마스터 재고를 그대로 사용하고, 0은 품절입니다. 마스터 재고보다 크게 설정할 수 '
-                '없습니다.',
-                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: stockLocked ? null : _handleChannelSoldOut,
+                    child: _stockBusy == 'SOLD_OUT'
+                        ? const AppBusyLabel('처리 중...')
+                        : const Text('이 채널 품절'),
+                  ),
+                  OutlinedButton(
+                    onPressed: stockLocked ? null : _handleRelease,
+                    child: _stockBusy == 'RELEASE'
+                        ? const AppBusyLabel('처리 중...')
+                        : const Text('품절 해제'),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
+              if (actual)
+                Text(
+                  '실제 재고 모드 마스터는 채널마다 숫자를 넣지 않습니다 — '
+                  '품절 · 품절 해제만 합니다.',
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                )
+              else if (hasChannelOnly)
+                Text(
+                  '비우면 마스터 재고를 그대로 사용하고, 0은 품절입니다. 마스터 재고보다 크게 설정할 수 '
+                  '없습니다.',
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                ),
+              const SizedBox(height: 12),
               for (final r in _rows) ...[
-                _row(context, r),
+                _rowFor(context, r),
                 const SizedBox(height: 8),
               ],
             ],
@@ -310,7 +459,119 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     );
   }
 
-  Widget _row(BuildContext context, ListingOptionSummary r) {
+  // FEATURE_2612_03 / D30 · D36 · D45: the row kind by stock mode.
+  Widget _rowFor(BuildContext context, ListingOptionSummary r) {
+    if (!_isLinked(r)) {
+      return _row(context, r);
+    }
+    if (widget.args.stockMode == MasterStockMode.actual) {
+      return _actualRow(context, r);
+    }
+    final saved = r.stockQuantity;
+    if (saved != null && saved != 0) {
+      return _row(context, r, legacy: true);
+    }
+    return _toggleRow(context, r);
+  }
+
+  Widget _rowFrame(BuildContext context, List<Widget> children) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      );
+
+  Widget _toggleRow(BuildContext context, ListingOptionSummary r) {
+    final soldOut = _valueOf(r.optionId) == '0';
+    final masterZero = r.maxStock == 0;
+    final style = FilledButton.styleFrom(visualDensity: VisualDensity.compact);
+    final outlined =
+        OutlinedButton.styleFrom(visualDensity: VisualDensity.compact);
+    final onSelling =
+        masterZero ? null : () => _setDraft(r.optionId, '');
+    void onSoldOut() => _setDraft(r.optionId, '0');
+    return _rowFrame(context, [
+      Row(
+        children: [
+          Expanded(
+            child: Text(r.optionName, style: const TextStyle(fontSize: 14)),
+          ),
+          const SizedBox(width: 8),
+          if (soldOut)
+            OutlinedButton(
+              onPressed: onSelling,
+              style: outlined,
+              child: const Text('판매중'),
+            )
+          else
+            FilledButton(
+              onPressed: onSelling,
+              style: style,
+              child: const Text('판매중'),
+            ),
+          const SizedBox(width: 8),
+          if (soldOut)
+            FilledButton(
+              onPressed: onSoldOut,
+              style: style,
+              child: const Text('품절'),
+            )
+          else
+            OutlinedButton(
+              onPressed: onSoldOut,
+              style: outlined,
+              child: const Text('품절'),
+            ),
+        ],
+      ),
+      if (masterZero) ...[
+        const SizedBox(height: 4),
+        const Text(
+          '마스터가 품절이라 이 채널만 팔 수 없습니다 — '
+          '[품절 해제]를 쓰세요',
+          style: TextStyle(fontSize: 11, color: AppColors.warningForeground),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _actualRow(BuildContext context, ListingOptionSummary r) {
+    final scheme = Theme.of(context).colorScheme;
+    return _rowFrame(context, [
+      Row(
+        children: [
+          Expanded(
+            child: Text(r.optionName, style: const TextStyle(fontSize: 14)),
+          ),
+          const SizedBox(width: 8),
+          if (r.stockQuantity == 0)
+            _Chip(
+              text: '품절',
+              background: scheme.errorContainer,
+              foreground: scheme.error,
+            )
+          else
+            Text(
+              '재고 ${r.maxStock}개 (낱개 재고로 계산)',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+    ]);
+  }
+
+  Widget _row(
+    BuildContext context,
+    ListingOptionSummary r, {
+    bool legacy = false,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final value = _valueOf(r.optionId);
     final over = _isOver(r);
@@ -368,6 +629,13 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
             Text(
               '마스터 재고(${r.maxStock})보다 클 수 없습니다',
               style: TextStyle(fontSize: 11, color: scheme.error),
+            ),
+          ],
+          if (legacy) ...[
+            const SizedBox(height: 4),
+            Text(
+              '예전에 넣은 재고 — 비우면 9999 로 나갑니다',
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
             ),
           ],
         ],

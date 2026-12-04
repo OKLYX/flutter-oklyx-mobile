@@ -750,7 +750,7 @@ class AppRouter {
       name: Routes.masterChannelStock,
       path: Routes.masterChannelStockPath,
       pageBuilder: (context, state) => NoTransitionPage(
-        child: ChannelStockPage(args: state.extra! as ChannelOptionsArgs),
+        child: ChannelStockPage(args: state.extra! as ChannelStockArgs),
       ),
     ),
     GoRoute(

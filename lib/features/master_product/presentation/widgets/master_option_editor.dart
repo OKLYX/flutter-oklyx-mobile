@@ -380,6 +380,8 @@ class _MasterOptionEditorState extends State<MasterOptionEditor> {
   // Master option stock (102). '' = unset (backend default 9999), 0 = sold
   // out — different values.
   final TextEditingController _stockController = TextEditingController();
+  // FEATURE_2612_03 / D36: the stock the form opened with (legacy number).
+  int? _seededStock;
   // Per-option category attribute / notice overrides (60). Empty = inherit.
   Map<String, String> _optAttrValues = {};
   Map<String, String> _optNoticeValues = {};
@@ -591,6 +593,7 @@ class _MasterOptionEditorState extends State<MasterOptionEditor> {
       _optPackageId = packageId ?? widget.masterDefaults.packageId;
       // A stored 0 (sold out) must stay 0, not blank.
       _stockController.text = stockQuantity == null ? '' : '$stockQuantity';
+      _seededStock = stockQuantity;
       final seededAttrs = {...?categoryAttributes};
       final seededNotices = {...?categoryNotices};
       _optAttrValues = seededAttrs;
@@ -1298,6 +1301,46 @@ class _MasterOptionEditorState extends State<MasterOptionEditor> {
     );
   }
 
+  // FEATURE_2612_03 / D30: [판매중] = blank · [품절] = 0 (same look as the
+  // channel stock page).
+  Widget _stockToggle() {
+    final soldOut = _stockController.text == '0';
+    final filled = FilledButton.styleFrom(visualDensity: VisualDensity.compact);
+    final outlined =
+        OutlinedButton.styleFrom(visualDensity: VisualDensity.compact);
+    void onSelling() => setState(() => _stockController.text = '');
+    void onSoldOut() => setState(() => _stockController.text = '0');
+    return Row(
+      children: [
+        if (soldOut)
+          OutlinedButton(
+            onPressed: onSelling,
+            style: outlined,
+            child: const Text('판매중'),
+          )
+        else
+          FilledButton(
+            onPressed: onSelling,
+            style: filled,
+            child: const Text('판매중'),
+          ),
+        const SizedBox(width: 8),
+        if (soldOut)
+          FilledButton(
+            onPressed: onSoldOut,
+            style: filled,
+            child: const Text('품절'),
+          )
+        else
+          OutlinedButton(
+            onPressed: onSoldOut,
+            style: outlined,
+            child: const Text('품절'),
+          ),
+      ],
+    );
+  }
+
   Widget _form(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final master = widget.master;
@@ -1309,6 +1352,7 @@ class _MasterOptionEditorState extends State<MasterOptionEditor> {
         master.options
             .any((o) => o.id == editingKey && o.marketRegistered == true);
     final marketLocked = widget.marketLocked;
+    final stockMode = master?.stockMode ?? MasterStockMode.alwaysStocked;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1365,27 +1409,59 @@ class _MasterOptionEditorState extends State<MasterOptionEditor> {
             ),
           ],
           const SizedBox(height: 12),
-          // ⚠️ Not an 84 lock target — stock stays editable on sale.
-          SizedBox(
-            width: 128,
-            child: TextField(
-              controller: _stockController,
-              enabled: !marketLocked,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(5),
-              ],
-              decoration: const InputDecoration(labelText: '재고수량'),
+          if (marketLocked) ...[
+            // ⚠️ Not an 84 lock target — stock stays editable on sale.
+            SizedBox(
+              width: 128,
+              child: TextField(
+                controller: _stockController,
+                enabled: !marketLocked,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                decoration: const InputDecoration(labelText: '재고수량'),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            marketLocked
-                ? '마켓 상품의 재고는 판매상품 옵션에만 들어갑니다 — 마스터 옵션 재고는 비워 둡니다.'
-                : '비우면 9999개, 0은 품절로 전송됩니다. 채널에서 더 낮게 조정할 수 있습니다.',
-            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              marketLocked
+                  ? '마켓 상품의 재고는 판매상품 옵션에만 들어갑니다 — 마스터 옵션 재고는 비워 둡니다.'
+                  : '비우면 9999개, 0은 품절로 전송됩니다. 채널에서 더 낮게 조정할 수 있습니다.',
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+          ] else if (stockMode == MasterStockMode.alwaysStocked &&
+              _seededStock != null &&
+              _seededStock != 0) ...[
+            // ⚠️ Not an 84 lock target — stock stays editable on sale.
+            SizedBox(
+              width: 128,
+              child: TextField(
+                controller: _stockController,
+                enabled: !marketLocked,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                decoration: const InputDecoration(labelText: '재고수량'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '예전에 넣은 재고 — 비우면 9999 로 나갑니다',
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+          ] else if (stockMode == MasterStockMode.alwaysStocked)
+            _stockToggle()
+          else
+            Text(
+              editingKey != null
+                  ? '재고 ${_seededStock ?? 0}개 (낱개 재고로 계산)'
+                  : '저장하면 낱개 재고로 계산됩니다',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
           const SizedBox(height: 12),
           for (var i = 0; i < _components.length; i++) ...[
             if (i > 0) const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/entities/listing_registration.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/entities/master_product.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/usecases/master_product_usecase.dart';
+import '../logic/master_stock_format.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/logic/platform_category_block.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/master_tool_args.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/utils/failure_text.dart';
@@ -151,6 +152,10 @@ class CellActions extends StatefulWidget {
   /// option only (`isCoupangOneOption`).
   final bool oneOption;
 
+  /// FEATURE_2612_03: the master's stock mode for the stock page (null =
+  /// master not loaded yet → the stock item is disabled).
+  final MasterStockMode? stockMode;
+
   const CellActions({
     required this.masterId,
     required this.listingId,
@@ -174,6 +179,7 @@ class CellActions extends StatefulWidget {
     required this.needsMarketSync,
     required this.categoryBlocked,
     required this.oneOption,
+    required this.stockMode,
     super.key,
   });
 
@@ -531,6 +537,23 @@ class _CellActionsState extends State<CellActions> {
     }
   }
 
+  Future<void> _openStock() async {
+    final r = await context.pushNamed<bool>(
+      Routes.masterChannelStock,
+      extra: ChannelStockArgs(
+        listingId: _listingId,
+        channelLabel: widget.channelLabel,
+        masterId: widget.masterId,
+        stockMode: widget.stockMode!,
+        masterSoldOut: soldOutStateOf(widget.options) ==
+            MasterSoldOutState.soldOut,
+      ),
+    );
+    if (r == true) {
+      widget.onReload();
+    }
+  }
+
   Future<void> _openShipping() async {
     final r = await context.pushNamed<GeneratedProduct>(
       Routes.masterChannelShipping,
@@ -605,7 +628,9 @@ class _CellActionsState extends State<CellActions> {
           _MenuItem(
             key: 'stock',
             label: '재고 설정',
-            onTap: () => _openOptionsPage(Routes.masterChannelStock),
+            onTap: _openStock,
+            disabledReason:
+                widget.stockMode == null ? '마스터를 불러오는 중입니다' : null,
           ),
           _MenuItem(
             key: 'option-name',
