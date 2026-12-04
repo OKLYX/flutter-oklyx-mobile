@@ -154,6 +154,9 @@ class ListingRow extends StatefulWidget {
   /// option only — handed to [CellActions].
   final bool oneOption;
 
+  /// FEATURE_2612_03: handed to [CellActions] (null = master not loaded).
+  final MasterStockMode? stockMode;
+
   const ListingRow({
     required this.masterId,
     required this.cell,
@@ -174,6 +177,7 @@ class ListingRow extends StatefulWidget {
     required this.onCellRemoved,
     required this.hasMasterCategory,
     required this.oneOption,
+    required this.stockMode,
     super.key,
   });
 
@@ -480,6 +484,7 @@ class _ListingRowState extends State<ListingRow> {
                       needsMarketSync: needsSync,
                       categoryBlocked: categoryBlocked,
                       oneOption: widget.oneOption,
+                      stockMode: widget.stockMode,
                     ),
                   ],
                 ),

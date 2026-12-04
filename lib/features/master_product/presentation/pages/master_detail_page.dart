@@ -18,6 +18,7 @@ import 'package:flutter_oklyn_mobile/features/master_product/presentation/logic/
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/logic/elevenst_shipping.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/logic/esm_shipping.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/logic/lotteon_shipping.dart';
+import '../logic/master_stock_format.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/logic/platform_category_block.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/master_route_args.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/master_tool_args.dart';
@@ -39,9 +40,11 @@ import 'package:flutter_oklyn_mobile/features/master_product/presentation/widget
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_option_editor.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_registration_suffix_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_section_bar.dart';
+import '../widgets/master_stock_mode_card.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_shipping_override_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_tags_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/product_relation_panel.dart';
+import '../widgets/unit_stock_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/info_bubble_icon.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
@@ -270,6 +273,8 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   bool _isApplyingNames = false;
   bool _isDeleting = false;
+  // FEATURE_2612_03: header [품절 처리] · [품절 해제] run.
+  bool _stockBusy = false;
 
   // ---- Section state (PLAN R-f · R9) ----
   bool _overviewOpen = false;
@@ -1135,6 +1140,99 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     context.go(Routes.masterProductsPath);
   }
 
+  // FEATURE_2612_03 / D12 · E1 — header [품절 처리] for this master.
+  Future<void> _handleSoldOut() async {
+    final ok = await showAppConfirmDialog(
+      context,
+      title: '품절 처리',
+      message: soldOutConfirmMessage([_master!]),
+      confirmText: '품절 처리',
+      isDangerous: true,
+    );
+    if (!ok || !mounted) {
+      return;
+    }
+    setState(() {
+      _stockBusy = true;
+      _error = '';
+    });
+    final result = await _useCase.soldOut([_id]);
+    if (!mounted) {
+      return;
+    }
+    final failure = result.fold((f) => f, (_) => null);
+    if (failure != null) {
+      setState(() => _error = failureText(failure, '품절 처리에 실패했습니다.'));
+    } else {
+      await _showStockResults(result.toNullable()!);
+    }
+    if (mounted) {
+      setState(() => _stockBusy = false);
+    }
+  }
+
+  // FEATURE_2612_03 / D19 · R6 — always-stocked = E2 without a dialog;
+  // actual = unit stock sheet → E4 with release.
+  Future<void> _handleRelease() async {
+    if (_master!.stockMode == MasterStockMode.alwaysStocked) {
+      setState(() {
+        _stockBusy = true;
+        _error = '';
+      });
+      final result = await _useCase.releaseSoldOut([_id]);
+      if (!mounted) {
+        return;
+      }
+      final failure = result.fold((f) => f, (_) => null);
+      if (failure != null) {
+        setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+      } else {
+        await _showStockResults(result.toNullable()!);
+      }
+      if (mounted) {
+        setState(() => _stockBusy = false);
+      }
+      return;
+    }
+    final units = await showUnitStockSheet(
+      context,
+      masterId: _id,
+      submitLabel: '품절 해제',
+    );
+    if (units == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _stockBusy = true;
+      _error = '';
+    });
+    final result = await _useCase.saveUnitStocks(_id, units, release: true);
+    if (!mounted) {
+      return;
+    }
+    final failure = result.fold((f) => f, (_) => null);
+    if (failure != null) {
+      setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+    } else {
+      await _showStockResults([result.toNullable()!]);
+    }
+    if (mounted) {
+      setState(() => _stockBusy = false);
+    }
+  }
+
+  Future<void> _showStockResults(List<MasterStockResult> results) async {
+    await showAppConfirmDialog(
+      context,
+      title: '처리 결과',
+      message: masterStockResultLines(results).join('\n'),
+      showCancel: false,
+    );
+    if (mounted) {
+      await _load();
+    }
+  }
+
   void _handleShippingSaved(int listingId, GeneratedProduct updated) {
     setState(() => _generated = {..._generated, listingId: updated});
   }
@@ -1450,6 +1548,20 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
             '모든 채널이 최신입니다',
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
           ),
+        OutlinedButton(
+          onPressed:
+              _master == null || _stockBusy || _busy ? null : _handleSoldOut,
+          child: _stockBusy
+              ? const AppBusyLabel('처리 중...')
+              : const Text('품절 처리'),
+        ),
+        OutlinedButton(
+          onPressed:
+              _master == null || _stockBusy || _busy ? null : _handleRelease,
+          child: _stockBusy
+              ? const AppBusyLabel('처리 중...')
+              : const Text('품절 해제'),
+        ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1919,6 +2031,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
                 cell,
                 isBundle: _isBundle,
               ),
+              stockMode: _master?.stockMode,
             ),
         ],
       ),
@@ -2117,6 +2230,8 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
                   fontSize: 12,
                 ),
               ],
+              const SizedBox(height: 8),
+              MasterStockModeCard(master: master, onChanged: _load),
               const SizedBox(height: 8),
               MasterOptionEditor(
                 master: master,

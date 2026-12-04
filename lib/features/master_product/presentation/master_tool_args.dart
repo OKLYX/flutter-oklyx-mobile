@@ -14,7 +14,8 @@ class ChannelFieldValuesArgs {
   const ChannelFieldValuesArgs({required this.listingId});
 }
 
-/// `Routes.masterChannelStock` · `masterChannelPrice` · `masterChannelOptionName` — result: `true` (saved).
+/// `Routes.masterChannelPrice` · `masterChannelOptionName` — result: `true`
+/// (saved).
 /// [platform] = the listing's platform — the margin preview site of a
 /// non-ESM option on the price page (FEATURE_2610_28 / D20 · D21).
 class ChannelOptionsArgs {
@@ -23,6 +24,25 @@ class ChannelOptionsArgs {
   final String platform;
 
   const ChannelOptionsArgs({required this.listingId, required this.channelLabel, required this.platform});
+}
+
+/// `Routes.masterChannelStock` — result: `true` (saved).
+/// FEATURE_2612_03: [stockMode] decides the row kind · [masterSoldOut] =
+/// every master option is 0 (release asks for unit stocks on actual).
+class ChannelStockArgs {
+  final int listingId;
+  final String channelLabel;
+  final int masterId;
+  final MasterStockMode stockMode;
+  final bool masterSoldOut;
+
+  const ChannelStockArgs({
+    required this.listingId,
+    required this.channelLabel,
+    required this.masterId,
+    required this.stockMode,
+    required this.masterSoldOut,
+  });
 }
 
 /// `Routes.masterChannelShipping` — result: the saved `GeneratedProduct`.
