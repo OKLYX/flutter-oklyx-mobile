@@ -272,4 +272,60 @@ class MasterProductRemoteDataSource {
           .toList(),
     );
   }
+
+  /// FEATURE_2612_03 E1
+  Future<List<MasterStockResult>> soldOut(List<int> masterIds) async {
+    final data = await api.post('/api/admin/master-products/sold-out',
+        body: {'masterIds': masterIds});
+    return masterStockBatchFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E2
+  Future<List<MasterStockResult>> releaseSoldOut(List<int> masterIds) async {
+    final data = await api.post(
+        '/api/admin/master-products/sold-out/release',
+        body: {'masterIds': masterIds});
+    return masterStockBatchFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E3
+  Future<MasterUnitStocks> getUnitStocks(int id) async {
+    final data = await api.get('/api/admin/master-products/$id/unit-stocks');
+    return masterUnitStocksFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E4
+  Future<MasterStockResult> saveUnitStocks(int id, List<MasterUnitInput> units,
+      {required bool release}) async {
+    final data = await api.put('/api/admin/master-products/$id/unit-stocks',
+        body: {
+          'units': [for (final u in units) masterUnitInputToJson(u)],
+          'release': release,
+        });
+    return masterStockResultFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E5
+  Future<MasterStockResult> changeStockMode(int id, MasterStockMode mode,
+      {List<MasterUnitInput>? units}) async {
+    final data = await api.put('/api/admin/master-products/$id/stock-mode',
+        body: {
+          'stockMode': mode.wire,
+          if (units != null)
+            'units': [for (final u in units) masterUnitInputToJson(u)],
+        });
+    return masterStockResultFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E6
+  Future<MasterStockResult> releaseChannelSoldOut(int id, int listingId,
+      {List<MasterUnitInput>? units}) async {
+    final data = await api.post(
+        '/api/admin/master-products/$id/channels/$listingId/sold-out/release',
+        body: {
+          if (units != null)
+            'units': [for (final u in units) masterUnitInputToJson(u)],
+        });
+    return masterStockResultFromJson(data as Json);
+  }
 }

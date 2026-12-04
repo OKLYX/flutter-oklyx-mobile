@@ -2,17 +2,32 @@
 // `domain/entities/MasterProductEntity.ts` (@09208a0).
 // Only `data/models/master_json.dart` knows JSON (this file does not).
 
+/// FEATURE_2612_03 / D17: stock mode of a master (web `MasterStockMode`).
+enum MasterStockMode {
+  alwaysStocked('ALWAYS_STOCKED'),
+  actual('ACTUAL');
+
+  const MasterStockMode(this.wire);
+
+  /// The value sent to and received from the server.
+  final String wire;
+}
+
 class MasterComponent {
   final int productId;
   final String productName;
   final String? netContent;
   final String? netContentUnit;
+  final int? unitStock;
+  final int shortUnits;
 
   const MasterComponent({
     required this.productId,
     required this.productName,
     this.netContent,
     this.netContentUnit,
+    this.unitStock,
+    this.shortUnits = 0,
   });
 }
 
@@ -101,6 +116,8 @@ class MasterProduct {
   // FEATURE_2610_13 / D120: 11st listings whose re-price failed after the
   // master shipping save (0 on every other response).
   final int priceRecalcFailedCount;
+  final MasterStockMode stockMode;
+  final int shortageUnits;
 
   const MasterProduct({
     required this.id,
@@ -117,6 +134,85 @@ class MasterProduct {
     this.optionCheckSuffix,
     this.shippingOverride,
     this.priceRecalcFailedCount = 0,
+    this.stockMode = MasterStockMode.alwaysStocked,
+    this.shortageUnits = 0,
+  });
+}
+
+/// FEATURE_2612_03 — web `MasterStockFailure` (one `FAILED` market line).
+class MasterStockFailure {
+  final String? sellerName;
+  final String? platform;
+  final String optionName;
+  final String? message;
+
+  const MasterStockFailure({
+    required this.optionName,
+    this.sellerName,
+    this.platform,
+    this.message,
+  });
+}
+
+/// FEATURE_2612_03 — web `MasterStockResult` (one master of a stock action).
+class MasterStockResult {
+  final int masterId;
+  final String masterName;
+  final String? notice;
+  final int pushedCount;
+  final int savedOnlyCount;
+  final int failedCount;
+  final List<MasterStockFailure> failures;
+
+  const MasterStockResult({
+    required this.masterId,
+    required this.masterName,
+    required this.pushedCount,
+    required this.savedOnlyCount,
+    required this.failedCount,
+    required this.failures,
+    this.notice,
+  });
+}
+
+/// FEATURE_2612_03 — web `MasterUnitStockLine`.
+class MasterUnitStockLine {
+  final int productId;
+  final String? productName;
+  final int? unitStock;
+  final int? balance;
+
+  const MasterUnitStockLine({
+    required this.productId,
+    this.productName,
+    this.unitStock,
+    this.balance,
+  });
+}
+
+/// FEATURE_2612_03 — web `MasterUnitStockResponse`.
+class MasterUnitStocks {
+  final int masterId;
+  final MasterStockMode stockMode;
+  final bool stockLinked;
+  final List<MasterUnitStockLine> components;
+
+  const MasterUnitStocks({
+    required this.masterId,
+    required this.stockMode,
+    required this.stockLinked,
+    required this.components,
+  });
+}
+
+/// FEATURE_2612_03 — web `MasterUnitInput` (request line).
+class MasterUnitInput {
+  final int productId;
+  final int unitStock;
+
+  const MasterUnitInput({
+    required this.productId,
+    required this.unitStock,
   });
 }
 
