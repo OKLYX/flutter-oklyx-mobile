@@ -249,6 +249,10 @@ class OrderUseCase {
           int orderItemId) =>
       repository.getLotteonInvoiceRecords(orderItemId);
 
+  /// One order line as a list row (FEATURE_2612_03 D52).
+  Future<Either<Failure, OrderItem>> getOrderRow(int orderLineId) =>
+      repository.getOrderRow(orderLineId);
+
   /// Shared order detail by the tapped order line (FEATURE_2611_07 / D30).
   Future<Either<Failure, OrderDetail>> getOrderDetail(int orderLineId) =>
       repository.getOrderDetail(orderLineId);

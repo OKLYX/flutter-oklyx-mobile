@@ -15,6 +15,7 @@ import 'package:flutter_oklyn_mobile/features/alert/presentation/bloc/alert_summ
 import 'package:flutter_oklyn_mobile/features/alert/presentation/bloc/alert_summary_state.dart';
 import 'package:flutter_oklyn_mobile/features/claim/domain/usecases/claim_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/inquiry/domain/usecases/inquiry_usecase.dart';
+import 'package:flutter_oklyn_mobile/features/order/domain/usecases/order_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/marketplace_account/presentation/widgets/platform_options.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/scaffold_with_nav_bar.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_card.dart';
@@ -182,6 +183,18 @@ class _NotificationViewState extends State<_NotificationView> {
         // 구조라 배선이 늘고, 목록이 14일 창이라 새 주문이 맨 위에 있다).
         context.go(Routes.shipmentManagementPath);
         break;
+      case AlertType.stockShortage:
+        // Read the line first, then open the same order detail as 「주문내역」 (D52).
+        final result = await getIt<OrderUseCase>().getOrderRow(item.refId);
+        if (!mounted) {
+          return;
+        }
+        result.fold(
+          _showError,
+          (order) =>
+              context.push(Routes.orderHistoryDetailPath, extra: order),
+        );
+        break;
     }
   }
 
@@ -339,12 +352,16 @@ class _AlertCard extends StatelessWidget {
         return item.claimType == 'EXCHANGE' ? '교환' : '반품';
       case AlertType.inquiry:
         return '문의';
+      case AlertType.stockShortage:
+        return '재고 부족 주문';
     }
   }
 
   /// '쿠팡 · 판매자명 · 3시간 전' — 🔴 시각은 마켓 KST 전용 함수를 쓴다(D8).
   static String _subtitle(AlertFeedItem item) {
     final parts = <String>[
+      if (item.alertType == AlertType.stockShortage)
+        '주문번호 ${item.externalOrderId ?? ''}',
       if (item.platform.isNotEmpty) platformLabel(item.platform),
       if (item.sellerName != null && item.sellerName!.isNotEmpty)
         item.sellerName!,

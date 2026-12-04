@@ -194,6 +194,9 @@ abstract class OrderRepository {
   Future<Either<Failure, List<LotteonInvoiceRecords>>> getLotteonInvoiceRecords(
       int orderItemId);
 
+  /// One order line as a list row (「재고 부족 주문」 alert, FEATURE_2612_03 D52).
+  Future<Either<Failure, OrderItem>> getOrderRow(int orderLineId);
+
   /// Shared order detail of the order the tapped line belongs to
   /// (FEATURE_2611_07 / D18 · D30).
   Future<Either<Failure, OrderDetail>> getOrderDetail(int orderLineId);

@@ -16,6 +16,10 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_search_field.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_filter_chip.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/name_text.dart';
+import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
+
+import '../logic/master_stock_format.dart';
+import '../widgets/master_stock_badges.dart';
 
 /// Master product list (FEATURE_2609_80 / 04 — web `master-products/components/MasterProductList.tsx`
 /// + `MasterProductSearchCard.tsx` + `masterListQuery.ts` @09208a0).
@@ -25,6 +29,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/name_text.dart';
 /// - The search term is committed by the keyboard search key (no query per keystroke — same as the web).
 /// - Sort changes re-query immediately. No page-size picker — infinite scroll, 25 per page (PLAN R-c).
 /// - Tapping a row opens the detail. The only row action is [삭제] (hard delete, confirm dialog D32).
+/// - FEATURE_2612_03: row checkboxes + [품절 처리] · [품절 해제] act on the
+///   loaded rows only (D6 · D7).
 /// ❌ No [마스터 추가] button on the list (same as the web — the entry is the drawer).
 class MasterProductListPage extends StatefulWidget {
   const MasterProductListPage({super.key});
@@ -57,6 +63,8 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
   bool _isLoadingMore = false;
   String _error = '';
   int? _busyId;
+  Set<int> _selected = {};
+  bool _stockBusy = false;
 
   @override
   void initState() {
@@ -105,6 +113,7 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
       (page) => setState(() {
         _isLoading = false;
         _masters = page.content;
+        _selected = {};
         _page = 0;
         _totalPages = page.totalPages;
         _totalElements = page.totalElements;
@@ -179,6 +188,82 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
     );
   }
 
+  void _toggle(int id) {
+    setState(() {
+      if (!_selected.remove(id)) {
+        _selected.add(id);
+      }
+    });
+  }
+
+  /// Selected ids in screen order.
+  List<int> get _selectedIds => _masters
+      .where((m) => _selected.contains(m.id))
+      .map((m) => m.id)
+      .toList();
+
+  Future<void> _handleSoldOut() async {
+    final chosen = _masters.where((m) => _selected.contains(m.id)).toList();
+    final ok = await showAppConfirmDialog(
+      context,
+      title: '품절 처리',
+      message: soldOutConfirmMessage(chosen),
+      confirmText: '품절 처리',
+      isDangerous: true,
+    );
+    if (!ok || !mounted) {
+      return;
+    }
+    setState(() {
+      _stockBusy = true;
+      _error = '';
+    });
+    final result = await _useCase.soldOut(_selectedIds);
+    if (!mounted) {
+      return;
+    }
+    await result.fold(
+      (f) async =>
+          setState(() => _error = failureText(f, '품절 처리에 실패했습니다.')),
+      _showResults,
+    );
+    if (mounted) {
+      setState(() => _stockBusy = false);
+    }
+  }
+
+  /// D19 — no confirm dialog.
+  Future<void> _handleRelease() async {
+    setState(() {
+      _stockBusy = true;
+      _error = '';
+    });
+    final result = await _useCase.releaseSoldOut(_selectedIds);
+    if (!mounted) {
+      return;
+    }
+    await result.fold(
+      (f) async =>
+          setState(() => _error = failureText(f, '품절 해제에 실패했습니다.')),
+      _showResults,
+    );
+    if (mounted) {
+      setState(() => _stockBusy = false);
+    }
+  }
+
+  Future<void> _showResults(List<MasterStockResult> results) async {
+    await showAppConfirmDialog(
+      context,
+      title: '처리 결과',
+      message: masterStockResultLines(results).join('\n'),
+      showCancel: false,
+    );
+    if (mounted) {
+      await _reload();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldWithNavBar(
@@ -189,6 +274,10 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
         controller: _scrollController,
         children: [
           _buildSearchCard(),
+          if (_masters.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _buildBulkBar(),
+          ],
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 12),
             AppErrorBox(message: _error),
@@ -251,6 +340,41 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
         ),
       );
 
+  Widget _buildBulkBar() {
+    final allChecked = _masters.every((m) => _selected.contains(m.id));
+    final disabled = _selected.isEmpty || _stockBusy;
+    return AppCard(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Checkbox(
+            value: allChecked,
+            onChanged: (_) => setState(() {
+              _selected =
+                  allChecked ? {} : {for (final m in _masters) m.id};
+            }),
+          ),
+          const Text('전체 선택'),
+          Text('선택 ${_selected.length}개'),
+          OutlinedButton(
+            onPressed: disabled ? null : _handleSoldOut,
+            child: _stockBusy
+                ? const AppBusyLabel('처리 중...')
+                : const Text('품절 처리'),
+          ),
+          OutlinedButton(
+            onPressed: disabled ? null : _handleRelease,
+            child: _stockBusy
+                ? const AppBusyLabel('처리 중...')
+                : const Text('품절 해제'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRow(MasterProduct m) => AppCard.row(
           onTap: () => context.pushNamed(
             Routes.masterProductDetail,
@@ -259,6 +383,10 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
           ),
             child: Row(
               children: [
+                Checkbox(
+                  value: _selected.contains(m.id),
+                  onChanged: (_) => _toggle(m.id),
+                ),
                 MasterNetworkImage(
                     url: m.sourceImageUrl, width: 48, height: 48),
                 const SizedBox(width: 12),
@@ -274,6 +402,12 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
                       const SizedBox(height: 4),
                       Text('구성상품: ${m.components.length}'),
                       Text('옵션: ${m.options.length}'),
+                      const SizedBox(height: 4),
+                      MasterStockBadges(
+                        stockMode: m.stockMode,
+                        options: m.options,
+                        shortageUnits: m.shortageUnits,
+                      ),
                     ],
                   ),
                 ),

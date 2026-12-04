@@ -37,6 +37,8 @@ MasterComponent masterComponentFromJson(Json j) => MasterComponent(
       productName: _str(j['productName']),
       netContent: _strN(j['netContent']),
       netContentUnit: _strN(j['netContentUnit']),
+      unitStock: _intN(j['unitStock']),
+      shortUnits: _intN(j['shortUnits']) ?? 0,
     );
 
 MasterOptionItem masterOptionItemFromJson(Json j) => MasterOptionItem(
@@ -84,7 +86,54 @@ MasterProduct masterProductFromJson(Json j) => MasterProduct(
       optionCheckSuffix: _strN(j['optionCheckSuffix']),
       shippingOverride: _strMapN(j['shippingOverride']),
       priceRecalcFailedCount: _intN(j['priceRecalcFailedCount']) ?? 0,
+      stockMode: masterStockModeFromWire(j['stockMode']),
+      shortageUnits: _intN(j['shortageUnits']) ?? 0,
     );
+
+// ── FEATURE_2612_03 stock mode · sold-out ────────────────────────────────
+MasterStockMode masterStockModeFromWire(Object? v) =>
+    MasterStockMode.values.firstWhere(
+      (m) => m.wire == v,
+      orElse: () => MasterStockMode.alwaysStocked,
+    );
+
+MasterStockFailure masterStockFailureFromJson(Json j) => MasterStockFailure(
+      sellerName: _strN(j['sellerName']),
+      platform: _strN(j['platform']),
+      optionName: _str(j['optionName']),
+      message: _strN(j['message']),
+    );
+
+MasterUnitStockLine masterUnitStockLineFromJson(Json j) =>
+    MasterUnitStockLine(
+      productId: _int(j['productId']),
+      productName: _strN(j['productName']),
+      unitStock: _intN(j['unitStock']),
+      balance: _intN(j['balance']),
+    );
+
+MasterStockResult masterStockResultFromJson(Json j) => MasterStockResult(
+      masterId: _int(j['masterId']),
+      masterName: _str(j['masterName']),
+      notice: _strN(j['notice']),
+      pushedCount: _int(j['pushedCount']),
+      savedOnlyCount: _int(j['savedOnlyCount']),
+      failedCount: _int(j['failedCount']),
+      failures: _list(j['failures'], masterStockFailureFromJson),
+    );
+
+List<MasterStockResult> masterStockBatchFromJson(Json j) =>
+    _list(j['results'], masterStockResultFromJson);
+
+MasterUnitStocks masterUnitStocksFromJson(Json j) => MasterUnitStocks(
+      masterId: _int(j['masterId']),
+      stockMode: masterStockModeFromWire(j['stockMode']),
+      stockLinked: _bool(j['stockLinked']),
+      components: _list(j['components'], masterUnitStockLineFromJson),
+    );
+
+Json masterUnitInputToJson(MasterUnitInput u) =>
+    {'productId': u.productId, 'unitStock': u.unitStock};
 
 MasterProductPage masterProductPageFromJson(Json j) => MasterProductPage(
       content: _list(j['content'], masterProductFromJson),
