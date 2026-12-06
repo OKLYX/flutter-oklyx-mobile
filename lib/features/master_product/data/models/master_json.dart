@@ -135,6 +135,14 @@ MasterUnitStocks masterUnitStocksFromJson(Json j) => MasterUnitStocks(
 Json masterUnitInputToJson(MasterUnitInput u) =>
     {'productId': u.productId, 'unitStock': u.unitStock};
 
+MasterStockStateCounts masterStockStateCountsFromJson(Json j) =>
+    MasterStockStateCounts(
+      all: _int(j['all']),
+      inStock: _int(j['inStock']),
+      partial: _int(j['partial']),
+      soldOut: _int(j['soldOut']),
+    );
+
 MasterProductPage masterProductPageFromJson(Json j) => MasterProductPage(
       content: _list(j['content'], masterProductFromJson),
       totalElements: _int(j['totalElements']),

@@ -16,12 +16,14 @@ class MasterProductRemoteDataSource {
       {required int page,
       required int size,
       required String sort,
-      String? search}) async {
+      String? search,
+      MasterStockState? stockState}) async {
     final data = await api.get('/api/admin/master-products', query: {
       'page': page,
       'size': size,
       'sort': sort,
-      if (search != null) 'search': search
+      if (search != null) 'search': search,
+      if (stockState != null) 'stockState': stockState.wire
     });
     return masterProductPageFromJson(data as Json);
   }
@@ -327,5 +329,12 @@ class MasterProductRemoteDataSource {
             'units': [for (final u in units) masterUnitInputToJson(u)],
         });
     return masterStockResultFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_04 R4
+  Future<MasterStockStateCounts> getStockStateCounts({String? search}) async {
+    final data = await api.get('/api/admin/master-products/stock-state-counts',
+        query: {if (search != null) 'search': search});
+    return masterStockStateCountsFromJson(data as Json);
   }
 }
