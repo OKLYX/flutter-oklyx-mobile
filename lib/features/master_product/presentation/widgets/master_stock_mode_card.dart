@@ -112,8 +112,7 @@ class _MasterStockModeCardState extends State<MasterStockModeCard> {
       final ok = await showAppConfirmDialog(
         context,
         title: '재고 관리 방식',
-        message: '품절 중인 마스터라 낱개 재고를 0 으로 두고 실제 재고 모드로 바꿉니다. '
-            '풀 때 낱개 재고를 입력하세요.',
+        message: '품절 중인 마스터라 낱개 재고를 0 으로 두고 실제 재고 모드로 바꿉니다.',
         confirmText: '실제 재고 모드로 바꾸기',
       );
       if (!ok || !mounted) {

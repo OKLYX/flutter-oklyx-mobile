@@ -143,3 +143,10 @@ const String kStockStateChangedMessage =
 /// FEATURE_2612_04 / R5: a release refused because the sold-out state moved.
 bool isStockStateChanged(Failure failure) =>
     failure is ServerFailure && failure.statusCode == 409;
+
+/// FEATURE_2612_04 / D18 · D23: the channel page shows [품절 해제] — every
+/// active channel stock is 0, or the master is sold out.
+// ignore: avoid_positional_boolean_parameters
+bool channelSoldOut(bool masterSoldOut, List<int?> activeStocks) =>
+    masterSoldOut ||
+    (activeStocks.isNotEmpty && activeStocks.every((s) => s == 0));

@@ -44,6 +44,7 @@ import '../widgets/master_stock_mode_card.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_shipping_override_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_tags_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/product_relation_panel.dart';
+import '../widgets/release_mode_sheet.dart';
 import '../widgets/unit_stock_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/info_bubble_icon.dart';
@@ -273,7 +274,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   bool _isApplyingNames = false;
   bool _isDeleting = false;
-  // FEATURE_2612_03: header [품절 처리] · [품절 해제] run.
+  // FEATURE_2612_03 · 2612_04: the one header sold-out button runs (D5).
   bool _stockBusy = false;
 
   // ---- Section state (PLAN R-f · R9) ----
@@ -1171,10 +1172,15 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     }
   }
 
-  // FEATURE_2612_03 / D19 · R6 — always-stocked = E2 without a dialog;
-  // actual = unit stock sheet → E4 with release.
+  // FEATURE_2612_04 / D6 — the mode sheet first: 「상시 입고」 = E2,
+  // 「실제 재고」 = unit stock sheet → E4 with release (D14); 409 → D25.
   Future<void> _handleRelease() async {
-    if (_master!.stockMode == MasterStockMode.alwaysStocked) {
+    final mode = await showReleaseModeSheet(context,
+        current: _master!.stockMode);
+    if (mode == null || !mounted) {
+      return;
+    }
+    if (mode == MasterStockMode.alwaysStocked) {
       setState(() {
         _stockBusy = true;
         _error = '';
@@ -1185,7 +1191,11 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
       }
       final failure = result.fold((f) => f, (_) => null);
       if (failure != null) {
-        setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+        if (isStockStateChanged(failure)) {
+          await _showStaleAlert();
+        } else {
+          setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+        }
       } else {
         await _showStockResults(result.toNullable()!);
       }
@@ -1212,7 +1222,11 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     }
     final failure = result.fold((f) => f, (_) => null);
     if (failure != null) {
-      setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+      if (isStockStateChanged(failure)) {
+        await _showStaleAlert();
+      } else {
+        setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+      }
     } else {
       await _showStockResults([result.toNullable()!]);
     }
@@ -1226,6 +1240,20 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
       context,
       title: '처리 결과',
       message: masterStockResultLines(results).join('\n'),
+      showCancel: false,
+    );
+    if (mounted) {
+      await _load();
+    }
+  }
+
+  // FEATURE_2612_04 / D25 · R12: any close reads the detail again.
+  Future<void> _showStaleAlert() async {
+    await showAppConfirmDialog(
+      context,
+      title: '품절 해제',
+      message: kStockStateChangedMessage,
+      confirmText: '새로 불러오기',
       showCancel: false,
     );
     if (mounted) {
@@ -1506,6 +1534,9 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
   }
 
   Widget _buildHeadButtons(BuildContext context) {
+    final masterSoldOut = _master != null &&
+        soldOutStateOf(_master!.options) == MasterSoldOutState.soldOut;
+    final stockAction = masterSoldOut ? _handleRelease : _handleSoldOut;
     final scheme = Theme.of(context).colorScheme;
     final preview = _syncPreview;
     final inSync = preview?.inSync == true;
@@ -1550,17 +1581,10 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
           ),
         OutlinedButton(
           onPressed:
-              _master == null || _stockBusy || _busy ? null : _handleSoldOut,
+              _master == null || _stockBusy || _busy ? null : stockAction,
           child: _stockBusy
               ? const AppBusyLabel('처리 중...')
-              : const Text('품절 처리'),
-        ),
-        OutlinedButton(
-          onPressed:
-              _master == null || _stockBusy || _busy ? null : _handleRelease,
-          child: _stockBusy
-              ? const AppBusyLabel('처리 중...')
-              : const Text('품절 해제'),
+              : Text(masterSoldOut ? '품절 해제' : '품절 처리'),
         ),
         Row(
           mainAxisSize: MainAxisSize.min,
