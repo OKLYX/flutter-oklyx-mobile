@@ -35,9 +35,14 @@ class MasterProductRepositoryImpl implements MasterProductRepository {
           {required int page,
           required int size,
           required String sort,
-          String? search}) =>
+          String? search,
+          MasterStockState? stockState}) =>
       _guard(() => masterDataSource.listMasters(
-          page: page, size: size, sort: sort, search: search));
+          page: page,
+          size: size,
+          sort: sort,
+          search: search,
+          stockState: stockState));
 
   @override
   Future<Either<Failure, MasterProduct>> getMaster(int id) =>
@@ -662,4 +667,10 @@ class MasterProductRepositoryImpl implements MasterProductRepository {
           {List<MasterUnitInput>? units}) =>
       _guard(() => masterDataSource.releaseChannelSoldOut(id, listingId,
           units: units));
+
+  /// FEATURE_2612_04 R4
+  @override
+  Future<Either<Failure, MasterStockStateCounts>> getStockStateCounts(
+          {String? search}) =>
+      _guard(() => masterDataSource.getStockStateCounts(search: search));
 }

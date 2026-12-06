@@ -19,6 +19,7 @@ import 'package:flutter_oklyn_mobile/shared/widgets/name_text.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
 
 import '../logic/master_stock_format.dart';
+import '../widgets/master_section_bar.dart';
 import '../widgets/master_stock_badges.dart';
 
 /// Master product list (FEATURE_2609_80 / 04 — web `master-products/components/MasterProductList.tsx`
@@ -29,8 +30,9 @@ import '../widgets/master_stock_badges.dart';
 /// - The search term is committed by the keyboard search key (no query per keystroke — same as the web).
 /// - Sort changes re-query immediately. No page-size picker — infinite scroll, 25 per page (PLAN R-c).
 /// - Tapping a row opens the detail. The only row action is [삭제] (hard delete, confirm dialog D32).
-/// - FEATURE_2612_03: row checkboxes + [품절 처리] · [품절 해제] act on the
-///   loaded rows only (D6 · D7).
+/// - FEATURE_2612_03 · 2612_04: row checkboxes; the stock tab decides the
+///   bulk button — 「판매 중」 · 「일부 품절」 [품절 처리], 「품절」 [품절 해제],
+///   「전체」 none (D3); loaded rows only (D6 · D7).
 /// ❌ No [마스터 추가] button on the list (same as the web — the entry is the drawer).
 class MasterProductListPage extends StatefulWidget {
   const MasterProductListPage({super.key});
@@ -65,6 +67,8 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
   int? _busyId;
   Set<int> _selected = {};
   bool _stockBusy = false;
+  MasterStockState? _stockState;
+  MasterStockStateCounts? _counts;
 
   @override
   void initState() {
@@ -96,12 +100,16 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
       _isLoading = true;
       _error = '';
     });
-    final result = await _useCase.listMasters(
+    final pending = _useCase.listMasters(
       page: 0,
       size: _pageSize,
       sort: _sort,
       search: _query,
+      stockState: _stockState,
     );
+    final pendingCounts = _useCase.getStockStateCounts(search: _query);
+    final result = await pending;
+    final counts = await pendingCounts;
     if (!mounted) {
       return;
     }
@@ -109,9 +117,11 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
       (_) => setState(() {
         _isLoading = false;
         _error = '판매상품 마스터를 불러오지 못했습니다.';
+        _counts = null;
       }),
       (page) => setState(() {
         _isLoading = false;
+        _counts = counts.toNullable();
         _masters = page.content;
         _selected = {};
         _page = 0;
@@ -132,6 +142,7 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
       size: _pageSize,
       sort: _sort,
       search: _query,
+      stockState: _stockState,
     );
     if (!mounted) {
       return;
@@ -149,6 +160,20 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
         _totalElements = page.totalElements;
       }),
     );
+  }
+
+  // FEATURE_2612_04 / D12: a tab change clears the selection, reads page 0.
+  void _handleTabChange(String key) {
+    final next =
+        MasterStockState.values.where((s) => s.wire == key).firstOrNull;
+    if (next == _stockState) {
+      return;
+    }
+    setState(() {
+      _stockState = next;
+      _selected = {};
+    });
+    _reload();
   }
 
   void _search() {
@@ -232,8 +257,18 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
     }
   }
 
-  /// D19 — no confirm dialog.
+  /// FEATURE_2612_04 / D17 · D25: confirm first; a 409 shows the reload alert.
   Future<void> _handleRelease() async {
+    final chosen = _masters.where((m) => _selected.contains(m.id)).toList();
+    final ok = await showAppConfirmDialog(
+      context,
+      title: '품절 해제',
+      message: releaseConfirmMessage(chosen),
+      confirmText: '품절 해제',
+    );
+    if (!ok || !mounted) {
+      return;
+    }
     setState(() {
       _stockBusy = true;
       _error = '';
@@ -243,12 +278,30 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
       return;
     }
     await result.fold(
-      (f) async =>
-          setState(() => _error = failureText(f, '품절 해제에 실패했습니다.')),
+      (f) async {
+        if (isStockStateChanged(f)) {
+          await _showStaleAlert();
+        } else {
+          setState(() => _error = failureText(f, '품절 해제에 실패했습니다.'));
+        }
+      },
       _showResults,
     );
     if (mounted) {
       setState(() => _stockBusy = false);
+    }
+  }
+
+  Future<void> _showStaleAlert() async {
+    await showAppConfirmDialog(
+      context,
+      title: '품절 해제',
+      message: kStockStateChangedMessage,
+      confirmText: '새로 불러오기',
+      showCancel: false,
+    );
+    if (mounted) {
+      await _reload();
     }
   }
 
@@ -274,6 +327,18 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
         controller: _scrollController,
         children: [
           _buildSearchCard(),
+          const SizedBox(height: 12),
+          MasterSectionBar(
+            items: [
+              for (final s in kStockTabs)
+                MasterSectionItem(
+                  key: s?.wire ?? 'ALL',
+                  label: stockTabLabel(s, _counts),
+                ),
+            ],
+            selected: _stockState?.wire ?? 'ALL',
+            onSelected: _handleTabChange,
+          ),
           if (_masters.isNotEmpty) ...[
             const SizedBox(height: 12),
             _buildBulkBar(),
@@ -291,7 +356,9 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
             const AppLoading()
           else if (_masters.isEmpty)
             AppEmpty(
-              _query != null ? '검색 결과가 없습니다.' : '등록된 판매상품 마스터가 없습니다.',
+              _query != null || _stockState != null
+                  ? '검색 결과가 없습니다.'
+                  : '등록된 판매상품 마스터가 없습니다.',
             )
           else
             for (var i = 0; i < _masters.length; i++) ...[
@@ -358,18 +425,21 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
           ),
           const Text('전체 선택'),
           Text('선택 ${_selected.length}개'),
-          OutlinedButton(
-            onPressed: disabled ? null : _handleSoldOut,
-            child: _stockBusy
-                ? const AppBusyLabel('처리 중...')
-                : const Text('품절 처리'),
-          ),
-          OutlinedButton(
-            onPressed: disabled ? null : _handleRelease,
-            child: _stockBusy
-                ? const AppBusyLabel('처리 중...')
-                : const Text('품절 해제'),
-          ),
+          if (_stockState == MasterStockState.inStock ||
+              _stockState == MasterStockState.partial)
+            OutlinedButton(
+              onPressed: disabled ? null : _handleSoldOut,
+              child: _stockBusy
+                  ? const AppBusyLabel('처리 중...')
+                  : const Text('품절 처리'),
+            ),
+          if (_stockState == MasterStockState.soldOut)
+            OutlinedButton(
+              onPressed: disabled ? null : _handleRelease,
+              child: _stockBusy
+                  ? const AppBusyLabel('처리 중...')
+                  : const Text('품절 해제'),
+            ),
         ],
       ),
     );

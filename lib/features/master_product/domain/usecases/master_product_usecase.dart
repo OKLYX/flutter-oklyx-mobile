@@ -19,9 +19,14 @@ class MasterProductUseCase {
           {required int page,
           required int size,
           required String sort,
-          String? search}) =>
+          String? search,
+          MasterStockState? stockState}) =>
       repository.listMasters(
-          page: page, size: size, sort: sort, search: search);
+          page: page,
+          size: size,
+          sort: sort,
+          search: search,
+          stockState: stockState);
 
   /// M2
   Future<Either<Failure, MasterProduct>> getMaster(int id) =>
@@ -565,4 +570,9 @@ class MasterProductUseCase {
           int id, int listingId,
           {List<MasterUnitInput>? units}) =>
       repository.releaseChannelSoldOut(id, listingId, units: units);
+
+  /// FEATURE_2612_04 R4
+  Future<Either<Failure, MasterStockStateCounts>> getStockStateCounts(
+          {String? search}) =>
+      repository.getStockStateCounts(search: search);
 }
