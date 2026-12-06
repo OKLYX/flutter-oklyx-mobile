@@ -2,6 +2,7 @@
 // lines (mobile); web twin = master-products/masterStock.ts.
 // Same text and order as the web. ❌ Do not compute these on a screen.
 
+import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import 'package:flutter_oklyn_mobile/core/utils/platform_display.dart';
 
 import '../../domain/entities/master_product.dart';
@@ -59,8 +60,7 @@ String soldOutConfirmMessage(List<MasterProduct> masters) {
   if (hasActual) {
     buffer
       ..write(hasAlways ? '\n• ' : '\n\n• ')
-      ..write('실제 재고 모드 마스터는 낱개 재고가 0 으로 바뀌고, '
-          '풀 때 낱개 재고를 다시 입력해야 합니다');
+      ..write('실제 재고 모드 마스터는 낱개 재고가 0 으로 바뀝니다');
   }
   return buffer.toString();
 }
@@ -92,3 +92,61 @@ List<String> masterStockResultLines(List<MasterStockResult> results) {
   }
   return lines;
 }
+
+/// FEATURE_2612_04 / D1 · D16: stock tab order — null = 「전체」.
+const List<MasterStockState?> kStockTabs = [
+  null,
+  MasterStockState.inStock,
+  MasterStockState.partial,
+  MasterStockState.soldOut,
+];
+
+/// FEATURE_2612_04 / D13: tab text — 「전체 (12)」 once counts are read,
+/// the name alone otherwise.
+String stockTabLabel(MasterStockState? state, MasterStockStateCounts? counts) {
+  final name = switch (state) {
+    null => '전체',
+    MasterStockState.inStock => '판매 중',
+    MasterStockState.partial => '일부 품절',
+    MasterStockState.soldOut => '품절',
+  };
+  if (counts == null) {
+    return name;
+  }
+  final count = switch (state) {
+    null => counts.all,
+    MasterStockState.inStock => counts.inStock,
+    MasterStockState.partial => counts.partial,
+    MasterStockState.soldOut => counts.soldOut,
+  };
+  return '$name ($count)';
+}
+
+/// FEATURE_2612_04 / D4 · D17: message of the bulk release confirm dialog.
+String releaseConfirmMessage(List<MasterProduct> masters) {
+  final actual =
+      masters.where((m) => m.stockMode == MasterStockMode.actual).length;
+  final buffer =
+      StringBuffer('고른 마스터 ${masters.length}개를 9999개로 마켓에 바로 보냅니다');
+  if (actual > 0) {
+    buffer
+      ..write('\n\n• ')
+      ..write('실제 재고 마스터 $actual개가 상시 입고로 바뀝니다');
+  }
+  return buffer.toString();
+}
+
+/// FEATURE_2612_04 / D25: the alert after a release refused with 409.
+const String kStockStateChangedMessage =
+    '그 사이 품절 상태가 바뀐 마스터가 있어 아무것도 바꾸지 않았습니다. 새로 불러온 뒤 다시 골라 주세요.';
+
+/// FEATURE_2612_04 / R5: a release refused because the sold-out state moved.
+bool isStockStateChanged(Failure failure) =>
+    failure is ServerFailure && failure.statusCode == 409;
+
+/// FEATURE_2612_04 / D18 · D23: the channel page shows [품절 해제] — every
+/// active channel stock is 0, or the master is sold out.
+// ignore: avoid_positional_boolean_parameters
+bool channelSoldOut(bool masterSoldOut, List<int?> activeStocks) =>
+    masterSoldOut ||
+    (activeStocks.isNotEmpty && activeStocks.every((s) => s == 0));

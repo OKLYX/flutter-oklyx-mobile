@@ -13,6 +13,18 @@ enum MasterStockMode {
   final String wire;
 }
 
+/// FEATURE_2612_04 / R1: master sold-out state (server `MasterStockState`).
+enum MasterStockState {
+  inStock('IN_STOCK'),
+  partial('PARTIAL'),
+  soldOut('SOLD_OUT');
+
+  const MasterStockState(this.wire);
+
+  /// The value sent to the server.
+  final String wire;
+}
+
 class MasterComponent {
   final int productId;
   final String productName;
@@ -230,6 +242,21 @@ class MasterProductPage {
     required this.totalPages,
     required this.number,
     required this.size,
+  });
+}
+
+/// FEATURE_2612_04 / R4: master count per stock tab (`stock-state-counts`).
+class MasterStockStateCounts {
+  final int all;
+  final int inStock;
+  final int partial;
+  final int soldOut;
+
+  const MasterStockStateCounts({
+    required this.all,
+    required this.inStock,
+    required this.partial,
+    required this.soldOut,
   });
 }
 

@@ -16,7 +16,8 @@ abstract class MasterProductRepository {
       {required int page,
       required int size,
       required String sort,
-      String? search});
+      String? search,
+      MasterStockState? stockState});
 
   /// M2
   Future<Either<Failure, MasterProduct>> getMaster(int id);
@@ -433,4 +434,8 @@ abstract class MasterProductRepository {
   Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
       int id, int listingId,
       {List<MasterUnitInput>? units});
+
+  /// FEATURE_2612_04 R4
+  Future<Either<Failure, MasterStockStateCounts>> getStockStateCounts(
+      {String? search});
 }

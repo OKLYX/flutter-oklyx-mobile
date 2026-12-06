@@ -13,6 +13,7 @@ import 'package:flutter_oklyn_mobile/features/master_product/presentation/master
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/utils/failure_text.dart';
 import '../widgets/unit_stock_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
+import 'package:flutter_oklyn_mobile/shared/widgets/app_confirm_dialog.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/scaffold_with_nav_bar.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_page_body.dart';
@@ -42,6 +43,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 /// [판매중]/[품절] (legacy numbers keep the field), actual = text only (D45);
 /// channel-only rows keep the field. [이 채널 품절] = 0 for every active
 /// row; [품절 해제] = E6.
+/// FEATURE_2612_04 / D7 · D18 · D23: one button — [품절 해제] when every
+/// active row is 0 or the master is sold out, else [이 채널 품절]; 409 → D25.
 class ChannelStockPage extends StatefulWidget {
   final ChannelStockArgs args;
 
@@ -68,10 +71,13 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
   // FEATURE_2612_03: 'SOLD_OUT' · 'RELEASE' · null.
   String? _stockBusy;
   MasterStockResult? _stockResult;
+  // FEATURE_2612_04 / R12: refreshed by _load (args only seeds it).
+  bool _masterSoldOut = false;
 
   @override
   void initState() {
     super.initState();
+    _masterSoldOut = widget.args.masterSoldOut;
     unawaited(_load());
   }
 
@@ -112,7 +118,10 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
       _isLoading = true;
       _error = '';
     });
-    final res = await _useCase.getListingOptions(widget.args.listingId);
+    final optionsFuture = _useCase.getListingOptions(widget.args.listingId);
+    final masterFuture = _useCase.getMaster(widget.args.masterId);
+    final res = await optionsFuture;
+    final masterRes = await masterFuture;
     if (!mounted) {
       return;
     }
@@ -120,6 +129,11 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
       res.fold(
         (_) => _error = '옵션 재고를 불러오지 못했습니다.',
         (listing) => _applyOptions(listing.options),
+      );
+      masterRes.fold(
+        (_) {},
+        (master) => _masterSoldOut =
+            soldOutStateOf(master.options) == MasterSoldOutState.soldOut,
       );
       _isLoading = false;
     });
@@ -249,7 +263,7 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
   // [품절 해제] — an actual-stock master that is sold out needs unit stocks.
   Future<void> _handleRelease() async {
     final args = widget.args;
-    if (args.stockMode == MasterStockMode.actual && args.masterSoldOut) {
+    if (args.stockMode == MasterStockMode.actual && _masterSoldOut) {
       final units = await showUnitStockSheet(
         context,
         masterId: args.masterId,
@@ -281,6 +295,11 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     }
     final failure = res.fold((f) => f, (_) => null);
     if (failure != null) {
+      if (isStockStateChanged(failure)) {
+        setState(() => _stockBusy = null);
+        await _showStaleAlert();
+        return;
+      }
       setState(() {
         _error = failureText(failure, '품절 해제에 실패했습니다.');
         _stockBusy = null;
@@ -293,6 +312,20 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
       _stockBusy = null;
     });
     await _load();
+  }
+
+  Future<void> _showStaleAlert() async {
+    await showAppConfirmDialog(
+      context,
+      title: '품절 해제',
+      message: kStockStateChangedMessage,
+      confirmText: '새로 불러오기',
+      showCancel: false,
+    );
+    _result = true;
+    if (mounted) {
+      await _load();
+    }
   }
 
   void _setDraft(int optionId, String value) {
@@ -311,6 +344,11 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     final actual = widget.args.stockMode == MasterStockMode.actual;
     final hasChannelOnly = _rows.any((r) => !_isLinked(r));
     final stockLocked = _isLoading || _isSaving || _stockBusy != null;
+    final channelIsSoldOut = channelSoldOut(_masterSoldOut, [
+      for (final r in _rows) r.stockQuantity,
+    ]);
+    final stockAction =
+        channelIsSoldOut ? _handleRelease : _handleChannelSoldOut;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -395,16 +433,10 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
                 runSpacing: 8,
                 children: [
                   OutlinedButton(
-                    onPressed: stockLocked ? null : _handleChannelSoldOut,
-                    child: _stockBusy == 'SOLD_OUT'
+                    onPressed: stockLocked ? null : stockAction,
+                    child: _stockBusy != null
                         ? const AppBusyLabel('처리 중...')
-                        : const Text('이 채널 품절'),
-                  ),
-                  OutlinedButton(
-                    onPressed: stockLocked ? null : _handleRelease,
-                    child: _stockBusy == 'RELEASE'
-                        ? const AppBusyLabel('처리 중...')
-                        : const Text('품절 해제'),
+                        : Text(channelIsSoldOut ? '품절 해제' : '이 채널 품절'),
                   ),
                 ],
               ),
