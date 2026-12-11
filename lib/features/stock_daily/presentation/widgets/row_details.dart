@@ -13,7 +13,8 @@ import '../../domain/entities/stock_daily.dart';
 /// sheet and the 「날짜 바꾸기」 sheet.
 ///
 /// ⚠️ An empty part is left out; nothing is drawn when all three are empty.
-/// ❌ Do not build these texts here — call the functions of `stock_daily.dart`.
+/// ❌ Do not build the allocation or lot-use texts here — call the functions
+/// of `stock_daily.dart`. Only the correction line is built here (PLAN §3-6).
 class RowDetails extends StatelessWidget {
   final StockDailyRow row;
 
