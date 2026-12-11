@@ -228,6 +228,9 @@ import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/get_fi
 import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/get_day_receipts_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/get_stock_daily_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/move_daily_row_date_usecase.dart';
+import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/correct_daily_row_usecase.dart';
+import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/get_attach_lots_usecase.dart';
+import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/attach_daily_row_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/stock_daily/domain/usecases/retype_purchase_price_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/stock_daily/presentation/bloc/date_move_cubit.dart';
 import 'package:flutter_oklyn_mobile/features/stock_daily/presentation/bloc/fill_flow_cubit.dart';
@@ -1332,10 +1335,22 @@ void _registerStockDailyServices() {
   getIt.registerSingleton<MoveDailyRowDateUseCase>(
     MoveDailyRowDateUseCase(repository: getIt<StockDailyRepository>()),
   );
+  getIt.registerSingleton<CorrectDailyRowUseCase>(
+    CorrectDailyRowUseCase(repository: getIt<StockDailyRepository>()),
+  );
+  getIt.registerSingleton<GetAttachLotsUseCase>(
+    GetAttachLotsUseCase(repository: getIt<StockDailyRepository>()),
+  );
+  getIt.registerSingleton<AttachDailyRowUseCase>(
+    AttachDailyRowUseCase(repository: getIt<StockDailyRepository>()),
+  );
   // One per 「날짜 바꾸기」 sheet (FEATURE_2611_21 D9).
   getIt.registerFactory<DateMoveCubit>(
     () => DateMoveCubit(
       moveDailyRowDateUseCase: getIt<MoveDailyRowDateUseCase>(),
+      correctDailyRowUseCase: getIt<CorrectDailyRowUseCase>(),
+      getAttachLotsUseCase: getIt<GetAttachLotsUseCase>(),
+      attachDailyRowUseCase: getIt<AttachDailyRowUseCase>(),
     ),
   );
   getIt.registerSingleton<GetFillCandidatesUseCase>(

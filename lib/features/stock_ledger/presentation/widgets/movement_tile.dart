@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/stock_enums.dart';
 import '../../domain/entities/stock_movement.dart';
 import 'package:flutter_oklyn_mobile/features/purchase_list/presentation/widgets/product_thumbnail.dart';
+import 'package:flutter_oklyn_mobile/features/stock_daily/domain/entities/stock_daily.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/name_text.dart';
 
@@ -29,9 +30,10 @@ class MovementTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final increase = movement.quantity >= 0;
+    final shown = movement.ownQuantity ?? movement.quantity;
+    final increase = shown >= 0;
     final signed =
-        '${increase ? '+' : '−'}${movement.quantity.abs()}';
+        '${increase ? '+' : '−'}${shown.abs()}';
     final reasonText = movement.reason == StockReason.etc &&
             (movement.reasonNote?.trim().isNotEmpty ?? false)
         ? '기타 · ${movement.reasonNote!.trim()}'
@@ -74,6 +76,8 @@ class MovementTile extends StatelessWidget {
                     if (movement.createdBy != null &&
                         movement.createdBy!.isNotEmpty)
                       movement.createdBy!,
+                    if (movement.shareNote != null) movement.shareNote!,
+                    if (movement.orderNote != null) movement.orderNote!,
                   ].where((e) => e.isNotEmpty).join(' · '),
                   style: TextStyle(
                     fontSize: 11,
@@ -82,6 +86,8 @@ class MovementTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (movement.mergedRows.isNotEmpty)
+                  _MergedRows(rows: movement.mergedRows),
               ],
             ),
           ),
@@ -104,4 +110,48 @@ class MovementTile extends StatelessWidget {
   /// YYYY-MM-DD → MM-DD. 형식이 다르면 원문 그대로 둔다.
   String _shortDate(String movedOn) =>
       movedOn.length >= 10 ? movedOn.substring(5, 10) : movedOn;
+}
+
+/// The 「펼치기」 list of a history row that merged corrections:
+/// one line per ledger row (FEATURE_2612_06 D49).
+class _MergedRows extends StatefulWidget {
+  final List<StockMergedRow> rows;
+
+  const _MergedRows({required this.rows});
+
+  @override
+  State<_MergedRows> createState() => _MergedRowsState();
+}
+
+class _MergedRowsState extends State<_MergedRows> {
+  final ValueNotifier<bool> _open = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: _open,
+        builder: (context, open, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextButton(
+              onPressed: () => _open.value = !_open.value,
+              child: Text(open ? collapseLabel : expandLabel),
+            ),
+            if (open)
+              for (final row in widget.rows)
+                Text(
+                  mergedRowText(row),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+          ],
+        ),
+      );
 }
