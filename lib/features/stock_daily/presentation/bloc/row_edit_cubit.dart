@@ -56,6 +56,10 @@ class RowEditState {
   /// The day the save moved the row to; null = the day stayed.
   final String? movedTo;
 
+  /// FEATURE_2612_06 D11 · D34: the lot whose 「맞는 개수」 grew — the page
+  /// opens the 「채울까요?」 sheets for it after the save.
+  final int? fillLotId;
+
   const RowEditState({
     this.cards = const [],
     this.receipts = const [],
@@ -70,6 +74,7 @@ class RowEditState {
     this.saved = false,
     this.movedOn = '',
     this.movedTo,
+    this.fillLotId,
   });
 
   /// The day receipt picked in the 「영수증」 field, or null.
@@ -101,6 +106,7 @@ class RowEditState {
     bool? saved,
     String? movedOn,
     String? movedTo,
+    int? fillLotId,
   }) =>
       RowEditState(
         cards: cards ?? this.cards,
@@ -116,6 +122,7 @@ class RowEditState {
         saved: saved ?? this.saved,
         movedOn: movedOn ?? this.movedOn,
         movedTo: movedTo ?? this.movedTo,
+        fillLotId: fillLotId ?? this.fillLotId,
       );
 }
 
@@ -228,11 +235,14 @@ class RowEditCubit extends Cubit<RowEditState> {
     emit(state.copyWith(movedOn: day, error: ''));
   }
 
-  /// [저장] — [amount] = the amount field text (blank = the price stays).
+  /// [저장] — [amount] = the amount field text (blank = the price stays) ·
+  /// [count] · [note] = 「맞는 개수」 · 「메모」 (FEATURE_2612_06 D3 · D9).
   Future<void> save({
     required String date,
     required RowEditTarget target,
     required String amount,
+    required String count,
+    required String note,
   }) async {
     if (state.busy) {
       return;
@@ -246,6 +256,17 @@ class RowEditCubit extends Cubit<RowEditState> {
         return;
       }
     }
+    final current = currentCount(target.quantity, target.correctedQuantity);
+    var corrected = current;
+    if (target.movementId != null && target.correctable) {
+      final parsed = int.tryParse(count.trim());
+      if (parsed == null || parsed < 0) {
+        emit(state.copyWith(error: countErrorMessage));
+        return;
+      }
+      corrected = parsed;
+    }
+    final countChanged = corrected != current;
     final newReceipt = target.receipt == RowEditReceipt.pick &&
         state.receiptChoice == kNewRowEditReceipt;
     final photo = newReceipt || target.receipt == RowEditReceipt.laterPhoto
@@ -276,7 +297,8 @@ class RowEditCubit extends Cubit<RowEditState> {
         value == null &&
         photo == null &&
         receiptId == null &&
-        !dateChanged) {
+        !dateChanged &&
+        !countChanged) {
       emit(state.copyWith(error: '바꿀 내용이 없습니다.'));
       return;
     }
@@ -292,6 +314,10 @@ class RowEditCubit extends Cubit<RowEditState> {
       receiptId: receiptId,
       cardId: cardId,
       newMovedOn: dateChanged ? state.movedOn : null,
+      correctedQuantity: countChanged ? corrected : null,
+      correctionNote: countChanged && note.trim().isNotEmpty
+          ? note.trim()
+          : null,
     );
     emit(state.copyWith(busy: true, error: ''));
     final result = await editDailyRowUseCase(date, photo, edit);
@@ -304,6 +330,8 @@ class RowEditCubit extends Cubit<RowEditState> {
         busy: false,
         saved: true,
         movedTo: dateChanged ? edit.newMovedOn : null,
+        fillLotId:
+            countChanged && corrected > current ? target.movementId : null,
       )),
     );
   }

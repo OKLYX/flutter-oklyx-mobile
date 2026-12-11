@@ -10,7 +10,8 @@ import '../../domain/usecases/get_stock_daily_usecase.dart';
 /// check column), [SelectStockDailyChip] and [ToggleStockDailyBox]
 /// (FEATURE_2611_17 D4 · D28 — kept across loads, a change clears the checks),
 /// [GoToStockDailyRow] (FEATURE_2611_21 D19 — 「입고로 이동」, resets the chip
-/// and the boxes).
+/// and the boxes), [ToggleStockDailyRow] (FEATURE_2612_06 D2 · D30 — opens
+/// or closes one row's details; a load closes them all).
 /// States: [StockDailyLoading] → [StockDailyLoaded] or [StockDailyError].
 /// [StockDailyBloc.day] = the day loaded last (the screen day).
 sealed class StockDailyEvent {}
@@ -49,6 +50,13 @@ class GoToStockDailyRow extends StockDailyEvent {
   GoToStockDailyRow(this.date, this.movementId);
 }
 
+/// [펼치기] / [접기] of one row (FEATURE_2612_06 D2 · D30).
+class ToggleStockDailyRow extends StockDailyEvent {
+  final int movementId;
+
+  ToggleStockDailyRow(this.movementId);
+}
+
 /// One check box next to the chip was switched (FEATURE_2611_17 D28).
 class ToggleStockDailyBox extends StockDailyEvent {
   final StockDailyBox box;
@@ -76,6 +84,9 @@ class StockDailyLoaded extends StockDailyState {
   final int? focusId;
   final int? highlightId;
 
+  /// The rows whose details are open (FEATURE_2612_06 D2 · D30).
+  final Set<int> openRows;
+
   StockDailyLoaded(
     this.daily, {
     this.checked = const {},
@@ -84,6 +95,7 @@ class StockDailyLoaded extends StockDailyState {
     this.receiptBox = false,
     this.focusId,
     this.highlightId,
+    this.openRows = const {},
   });
 
   /// The rows the list shows under the chip and the boxes (D11).
@@ -138,7 +150,24 @@ class StockDailyBloc extends Bloc<StockDailyEvent, StockDailyState> {
       if (!checked.remove(event.key)) {
         checked.add(event.key);
       }
-      emit(_loaded(current.daily, checked: checked));
+      emit(_loaded(current.daily,
+          checked: checked, openRows: current.openRows));
+    });
+    on<ToggleStockDailyRow>((event, emit) {
+      final current = state;
+      if (current is! StockDailyLoaded) {
+        return;
+      }
+      final open = Set<int>.of(current.openRows);
+      if (!open.remove(event.movementId)) {
+        open.add(event.movementId);
+      }
+      emit(_loaded(
+        current.daily,
+        checked: current.checked,
+        highlightId: current.highlightId,
+        openRows: open,
+      ));
     });
     on<SelectStockDailyChip>((event, emit) {
       _chip = event.chip;
@@ -186,7 +215,8 @@ class StockDailyBloc extends Bloc<StockDailyEvent, StockDailyState> {
       final current = state;
       if (current is StockDailyLoaded &&
           current.highlightId == event.movementId) {
-        emit(_loaded(current.daily, checked: current.checked));
+        emit(_loaded(current.daily,
+            checked: current.checked, openRows: current.openRows));
       }
     });
   }
@@ -196,6 +226,7 @@ class StockDailyBloc extends Bloc<StockDailyEvent, StockDailyState> {
     Set<String> checked = const {},
     int? focusId,
     int? highlightId,
+    Set<int> openRows = const {},
   }) =>
       StockDailyLoaded(
         daily,
@@ -205,6 +236,7 @@ class StockDailyBloc extends Bloc<StockDailyEvent, StockDailyState> {
         receiptBox: _receiptBox,
         focusId: focusId,
         highlightId: highlightId,
+        openRows: openRows,
       );
 
   /// A chip or box change clears the checks (D4 · D28).
@@ -213,6 +245,6 @@ class StockDailyBloc extends Bloc<StockDailyEvent, StockDailyState> {
     if (current is! StockDailyLoaded) {
       return;
     }
-    emit(_loaded(current.daily));
+    emit(_loaded(current.daily, openRows: current.openRows));
   }
 }

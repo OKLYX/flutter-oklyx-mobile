@@ -72,6 +72,13 @@ class StockDailyRowModel extends StockDailyRow {
     required super.dateEdits,
     required super.fillable,
     required super.filledLater,
+    required super.correctedQuantity,
+    required super.corrections,
+    required super.correctable,
+    required super.attachable,
+    required super.emptyQuantity,
+    required super.allocations,
+    required super.lotUses,
   });
 
   factory StockDailyRowModel.fromJson(Map<String, dynamic> json) =>
@@ -143,6 +150,64 @@ class StockDailyRowModel extends StockDailyRow {
         // FEATURE_2611_22 D3 ② · D9: [입고로 채우기] and 「… 입고로 나중에 채움」.
         fillable: json['fillable'] as bool? ?? false,
         filledLater: json['filledLater'] as bool? ?? false,
+        // FEATURE_2612_06 D2 · D5 · D12 · D30 · D44 · R12: corrections, the
+        // lot breakdown and what left from this row as a lot.
+        correctedQuantity: json['correctedQuantity'] as int?,
+        corrections:
+            ((json['corrections'] as List<dynamic>?) ?? const []).map((e) {
+          final correction = e as Map<String, dynamic>;
+          return StockCorrection(
+            movementId: correction['movementId'] as int,
+            quantity: correction['quantity'] as int,
+            correctedBy: correction['correctedBy'] as String?,
+            correctedAt: correction['correctedAt'] as String? ?? '',
+            note: correction['note'] as String?,
+          );
+        }).toList(),
+        correctable: json['correctable'] as bool? ?? true,
+        attachable: json['attachable'] as bool? ?? false,
+        emptyQuantity: json['emptyQuantity'] as int?,
+        allocations:
+            ((json['allocations'] as List<dynamic>?) ?? const []).map((e) {
+          final piece = e as Map<String, dynamic>;
+          return StockAllocationPiece(
+            lotId: piece['lotId'] as int,
+            lotMovedOn: piece['lotMovedOn'] as String? ?? '',
+            quantity: piece['quantity'] as int,
+            filledLater: piece['filledLater'] as bool? ?? false,
+          );
+        }).toList(),
+        lotUses: ((json['lotUses'] as List<dynamic>?) ?? const []).map((e) {
+          final use = e as Map<String, dynamic>;
+          return StockLotUse(
+            movementId: use['movementId'] as int,
+            movedOn: use['movedOn'] as String? ?? '',
+            movementType: use['movementType'] as String? ?? '',
+            reason: use['reason'] as String?,
+            orderNumber: use['orderNumber'] as String?,
+            orderSellerName: use['orderSellerName'] as String?,
+            quantity: use['quantity'] as int,
+          );
+        }).toList(),
+      );
+}
+
+/// One 「고친 입고」 choice (`GET /api/admin/stock/daily/attach-lots`,
+/// FEATURE_2612_06 D12 · R14).
+class CorrectionLotModel extends CorrectionLot {
+  const CorrectionLotModel({
+    required super.lotId,
+    required super.movedOn,
+    required super.sellerName,
+    required super.quantity,
+  });
+
+  factory CorrectionLotModel.fromJson(Map<String, dynamic> json) =>
+      CorrectionLotModel(
+        lotId: json['lotId'] as int,
+        movedOn: json['movedOn'] as String? ?? '',
+        sellerName: json['sellerName'] as String? ?? '',
+        quantity: json['quantity'] as int,
       );
 }
 

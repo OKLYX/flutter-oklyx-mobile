@@ -12,6 +12,17 @@ import '../../domain/entities/stock_daily.dart';
 import '../bloc/purchase_price_cubit.dart';
 import '../bloc/row_edit_cubit.dart';
 import 'date_edit_history.dart';
+import 'row_details.dart';
+
+/// What the row sheet ended with (FEATURE_2611_21 D9 · FEATURE_2612_06 D11):
+/// [movedTo] = the day the row moved to ('' = the day stayed) · [fillLotId] =
+/// the lot whose 「맞는 개수」 grew, null = none.
+class RowEditResult {
+  final String movedTo;
+  final int? fillLotId;
+
+  const RowEditResult({required this.movedTo, this.fillLotId});
+}
 
 /// 「입고 정보 수정」 sheet of 「일별 입출고 내역」 (FEATURE_2611_17 D5 · D6 ·
 /// D9 · D17 ~ D23), shown with `showAppSheet` when a card or a share line is
@@ -27,6 +38,10 @@ import 'date_edit_history.dart';
 /// - 「날짜」 on top (FEATURE_2611_21 D9, [RowEditTarget.dateField]): locked =
 ///   off with [receiptRowDateMessage]; a share has none. The row's day
 ///   corrections are listed last (D24).
+/// - FEATURE_2612_06: a row (not a share) has 「맞는 개수」 · 「메모」 under
+///   「판매자」 (D3 · D9) — off with [photoReceiptCorrectionMessage] for a
+///   photo-receipt intake (D21); [row] adds its [RowDetails] above the day
+///   corrections (D2 · D30 · D44). The sheet pops a [RowEditResult].
 ///
 /// ⚠️ Refusals and failures are shown inside the sheet in red.
 class RowEditSheet extends StatefulWidget {
@@ -34,10 +49,14 @@ class RowEditSheet extends StatefulWidget {
   final RowEditTarget target;
   final List<Seller> sellers;
 
+  /// The tapped row, null for a share (FEATURE_2612_06 D2).
+  final StockDailyRow? row;
+
   const RowEditSheet({
     required this.date,
     required this.target,
     required this.sellers,
+    required this.row,
     super.key,
   });
 
@@ -48,10 +67,22 @@ class RowEditSheet extends StatefulWidget {
 class _RowEditSheetState extends State<RowEditSheet> {
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _amount = TextEditingController();
+  final TextEditingController _count = TextEditingController();
+  final TextEditingController _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final target = widget.target;
+    _count.text =
+        '${currentCount(target.quantity, target.correctedQuantity)}';
+  }
 
   @override
   void dispose() {
     _amount.dispose();
+    _count.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -133,8 +164,12 @@ class _RowEditSheetState extends State<RowEditSheet> {
   Widget build(BuildContext context) =>
       BlocConsumer<RowEditCubit, RowEditState>(
         listenWhen: (previous, current) => !previous.saved && current.saved,
-        listener: (context, state) =>
-            Navigator.of(context).pop(state.movedTo ?? ''),
+        listener: (context, state) => Navigator.of(context).pop(
+          RowEditResult(
+            movedTo: state.movedTo ?? '',
+            fillLotId: state.fillLotId,
+          ),
+        ),
         builder: (context, state) {
           final cubit = context.read<RowEditCubit>();
           final colorScheme = Theme.of(context).colorScheme;
@@ -173,8 +208,11 @@ class _RowEditSheetState extends State<RowEditSheet> {
                     ),
                     const SizedBox(height: 16),
                     ..._sellerField(cubit, state, muted),
+                    if (target.movementId != null)
+                      ..._countField(state, muted),
                     if (target.price != null) ..._priceField(cubit, state),
                     ..._receiptField(cubit, state),
+                    if (widget.row != null) RowDetails(row: widget.row!),
                     DateEditHistory(edits: target.dateEdits),
                     if (state.error.isNotEmpty) ...[
                       const SizedBox(height: 12),
@@ -195,6 +233,8 @@ class _RowEditSheetState extends State<RowEditSheet> {
                               date: widget.date,
                               target: target,
                               amount: _amount.text,
+                              count: _count.text,
+                              note: _note.text,
                             ),
                     child: state.busy
                         ? const AppBusyLabel('저장')
@@ -282,6 +322,28 @@ class _RowEditSheetState extends State<RowEditSheet> {
                 }
               },
       ),
+      const SizedBox(height: 16),
+    ];
+  }
+
+  /// FEATURE_2612_06 D3 · D9 · D21: 「맞는 개수」 and 「메모」 of a row.
+  List<Widget> _countField(RowEditState state, Color muted) {
+    final enabled = widget.target.correctable && !state.busy;
+    return [
+      _label(correctQuantityLabel),
+      TextField(
+        controller: _count,
+        enabled: enabled,
+        keyboardType: TextInputType.number,
+      ),
+      if (!widget.target.correctable)
+        Text(
+          photoReceiptCorrectionMessage,
+          style: TextStyle(fontSize: 12, color: muted),
+        ),
+      const SizedBox(height: 16),
+      _label(correctionNoteLabel),
+      TextField(controller: _note, enabled: enabled, maxLength: 500),
       const SizedBox(height: 16),
     ];
   }

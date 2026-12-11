@@ -51,6 +51,15 @@ abstract class StockDailyRepository {
   /// The 「날짜 바꾸기」 sheet (FEATURE_2611_21 D9): one row to [newMovedOn].
   Future<Either<Failure, Unit>> moveDate(int movementId, String newMovedOn);
 
+  /// 「맞는 개수」 of a row without a price field (FEATURE_2612_06 D3).
+  Future<Either<Failure, Unit>> correctRow(DailyCorrection correction);
+
+  /// The 「고친 입고」 choices of an old minus adjustment (FEATURE_2612_06 D12).
+  Future<Either<Failure, List<CorrectionLot>>> attachLots(int movementId);
+
+  /// Attaches an old minus adjustment to [lotId] (FEATURE_2612_06 D12).
+  Future<Either<Failure, Unit>> attachRow(int movementId, int lotId);
+
   /// That day's receipts for the row sheet (FEATURE_2611_17 D23).
   Future<Either<Failure, List<DayReceipt>>> getDayReceipts(String date);
 
