@@ -153,6 +153,9 @@ class StockDailyRemoteDataSource {
       if (edit.receiptId != null) 'receiptId': edit.receiptId,
       if (edit.cardId != null) 'cardId': edit.cardId,
       if (edit.newMovedOn != null) 'newMovedOn': edit.newMovedOn,
+      if (edit.correctedQuantity != null)
+        'correctedQuantity': edit.correctedQuantity,
+      if (edit.correctionNote != null) 'correctionNote': edit.correctionNote,
     };
     final form = FormData.fromMap({
       if (photo != null)
@@ -183,6 +186,41 @@ class StockDailyRemoteDataSource {
         'movementId': movementId,
         'newMovedOn': newMovedOn,
       },
+    ));
+  }
+
+  /// 「맞는 개수」 of a row without a price field (FEATURE_2612_06 D3) — a
+  /// null [DailyCorrection.note] / [DailyCorrection.newMovedOn] is not sent.
+  Future<void> correctRow(DailyCorrection correction) async {
+    _ensureOk(await dio.post<dynamic>(
+      '/api/admin/stock/daily/correct',
+      data: <String, dynamic>{
+        'movementId': correction.movementId,
+        'quantity': correction.quantity,
+        if (correction.note != null) 'note': correction.note,
+        if (correction.newMovedOn != null)
+          'newMovedOn': correction.newMovedOn,
+      },
+    ));
+  }
+
+  /// The 「고친 입고」 choices of an old minus adjustment (FEATURE_2612_06
+  /// D12 · R14).
+  Future<List<CorrectionLotModel>> attachLots(int movementId) async {
+    final response = _ensureOk(await dio.get<dynamic>(
+      '/api/admin/stock/daily/attach-lots',
+      queryParameters: <String, dynamic>{'movementId': movementId},
+    ));
+    return ((response.data['data'] as List<dynamic>?) ?? const [])
+        .map((e) => CorrectionLotModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Attaches an old minus adjustment to [lotId] (FEATURE_2612_06 D12).
+  Future<void> attachRow(int movementId, int lotId) async {
+    _ensureOk(await dio.post<dynamic>(
+      '/api/admin/stock/daily/attach',
+      data: <String, dynamic>{'movementId': movementId, 'lotId': lotId},
     ));
   }
 

@@ -1,4 +1,6 @@
 import 'package:intl/intl.dart';
+import 'package:flutter_oklyn_mobile/features/stock_ledger/domain/entities/stock_enums.dart';
+import 'package:flutter_oklyn_mobile/features/stock_ledger/domain/entities/stock_movement.dart';
 
 /// 「일별 입출고 내역」 (FEATURE_2610_19 D119 · D123 · D124 · D128 · D130 ·
 /// D147). An `amount` of null is 「미기입」, never drawn as 0.
@@ -54,6 +56,14 @@ class UnregisteredProduct {
 /// FEATURE_2611_22: [fillable] = an order outbound row without a lot that
 /// [입고로 채우기] may fill (D3 ② · D11 · D28) · [filledLater] = the row got its
 /// lot later, shown with `filledLaterLabel` (D9).
+///
+/// FEATURE_2612_06: [correctedQuantity] = the count with its correction rows,
+/// null without one (D2) · [corrections] = those rows (D2) · [correctable] =
+/// false for a photo-receipt intake (D5 · D21) · [attachable] = an old minus
+/// adjustment the 「고친 입고」 field may attach (D12 · D22) ·
+/// [emptyQuantity] = the empty count of a fillable row (R12) ·
+/// [allocations] = the row's lot breakdown (D30) · [lotUses] = what left
+/// from this row as a lot (D44).
 class StockDailyRow {
   final int movementId;
   final String movementType;
@@ -82,6 +92,13 @@ class StockDailyRow {
   final List<StockDateEdit> dateEdits;
   final bool fillable;
   final bool filledLater;
+  final int? correctedQuantity;
+  final List<StockCorrection> corrections;
+  final bool correctable;
+  final bool attachable;
+  final int? emptyQuantity;
+  final List<StockAllocationPiece> allocations;
+  final List<StockLotUse> lotUses;
 
   const StockDailyRow({
     required this.movementId,
@@ -111,6 +128,13 @@ class StockDailyRow {
     required this.dateEdits,
     required this.fillable,
     required this.filledLater,
+    required this.correctedQuantity,
+    required this.corrections,
+    required this.correctable,
+    required this.attachable,
+    required this.emptyQuantity,
+    required this.allocations,
+    required this.lotUses,
   });
 
   /// The row sheet target of this row, or null when the row has no sheet
@@ -146,6 +170,8 @@ class StockDailyRow {
           ? RowEditDate.locked
           : RowEditDate.edit,
       dateEdits: dateEdits,
+      correctable: correctable,
+      correctedQuantity: correctedQuantity,
     );
   }
 
@@ -261,6 +287,8 @@ class StockDailyShare {
         receiptId: receiptId,
         dateField: null,
         dateEdits: const [],
+        correctable: false,
+        correctedQuantity: null,
       );
 
   /// The 「매입가 넣기」 target of this share of [row].
@@ -309,6 +337,172 @@ class StockDateEdit {
     required this.newMovedOn,
   });
 }
+
+/// One correction row of a daily row (FEATURE_2612_06 D2) — [correctedAt] =
+/// KST wall clock · [correctedBy] = the login email, null = unknown.
+class StockCorrection {
+  final int movementId;
+  final int quantity;
+  final String? correctedBy;
+  final String correctedAt;
+  final String? note;
+
+  const StockCorrection({
+    required this.movementId,
+    required this.quantity,
+    required this.correctedBy,
+    required this.correctedAt,
+    required this.note,
+  });
+}
+
+/// One lot of a row's lot breakdown (FEATURE_2612_06 D30 · D37) — [quantity]
+/// is always positive.
+class StockAllocationPiece {
+  final int lotId;
+  final String lotMovedOn;
+  final int quantity;
+  final bool filledLater;
+
+  const StockAllocationPiece({
+    required this.lotId,
+    required this.lotMovedOn,
+    required this.quantity,
+    required this.filledLater,
+  });
+}
+
+/// One outgoing row that used this row as its lot (FEATURE_2612_06 D44 ·
+/// R21) — [orderNumber] · [orderSellerName] only for an order outbound.
+class StockLotUse {
+  final int movementId;
+  final String movedOn;
+  final String movementType;
+  final String? reason;
+  final String? orderNumber;
+  final String? orderSellerName;
+  final int quantity;
+
+  const StockLotUse({
+    required this.movementId,
+    required this.movedOn,
+    required this.movementType,
+    required this.reason,
+    required this.orderNumber,
+    required this.orderSellerName,
+    required this.quantity,
+  });
+}
+
+/// One 「고친 입고」 choice (FEATURE_2612_06 D12 · R14) — [quantity] = what is
+/// left of that lot, 0 or less included.
+class CorrectionLot {
+  final int lotId;
+  final String movedOn;
+  final String sellerName;
+  final int quantity;
+
+  const CorrectionLot({
+    required this.lotId,
+    required this.movedOn,
+    required this.sellerName,
+    required this.quantity,
+  });
+}
+
+/// The 「맞는 개수」 save of a row without a price field (FEATURE_2612_06 D3)
+/// — [note] / [newMovedOn] null = not sent.
+class DailyCorrection {
+  final int movementId;
+  final int quantity;
+  final String? note;
+  final String? newMovedOn;
+
+  const DailyCorrection({
+    required this.movementId,
+    required this.quantity,
+    this.note,
+    this.newMovedOn,
+  });
+}
+
+/// The fixed texts of the correction (FEATURE_2612_06 §3-6) — the same texts
+/// as the web.
+const String correctQuantityLabel = '맞는 개수';
+const String correctionNoteLabel = '메모';
+const String attachLotLabel = '고친 입고';
+const String correctionsTitle = '정정 내역';
+const String allocationsTitle = '입고별 내역';
+const String expandLabel = '펼치기';
+const String collapseLabel = '접기';
+const String photoReceiptCorrectionMessage =
+    '사진 영수증으로 들어온 입고는 정정할 수 없습니다.';
+const String pickPlaceholder = '고르세요';
+const String countErrorMessage = '맞는 개수는 0 이상이어야 합니다.';
+const String lotUsesTitle = '이 입고에서 나간 것';
+
+/// 「12/1」 of a yyyy-MM-dd day, no leading zeros (FEATURE_2612_06 §3-6).
+String _slashMonthDay(String day) {
+  final parts = day.split('-');
+  return '${int.parse(parts[1])}/${int.parse(parts[2])}';
+}
+
+/// The daily count (D2): 「19」, or 「19 → 4」 with corrections.
+String dailyQuantityText(StockDailyRow row) {
+  final corrected = row.correctedQuantity;
+  return corrected == null
+      ? '${row.quantity}'
+      : '${row.quantity} → $corrected';
+}
+
+/// The 「맞는 개수」 a sheet starts at — the count with its corrections,
+/// without the sign (D3).
+int currentCount(int quantity, int? correctedQuantity) =>
+    (correctedQuantity ?? quantity).abs();
+
+/// The lot breakdown (D30): 「12/1 입고 2개 · 12/5 입고 1개」, the row itself
+/// as 「새 입고 N개」 (D37).
+String allocationText(StockDailyRow row) => row.allocations
+    .map((a) => a.lotId == row.movementId
+        ? '새 입고 ${a.quantity}개'
+        : '${_slashMonthDay(a.lotMovedOn)} 입고 ${a.quantity}개')
+    .join(' · ');
+
+/// One 「고친 입고」 choice (D12): 「12/1 · A상사 · 남은 3개」.
+String attachLotText(CorrectionLot lot) =>
+    '${_slashMonthDay(lot.movedOn)} · ${lot.sellerName} · 남은 ${lot.quantity}개';
+
+/// The row has something to open (D2 · D30 · D44).
+bool hasRowDetails(StockDailyRow row) =>
+    row.corrections.isNotEmpty ||
+    row.allocations.isNotEmpty ||
+    row.lotUses.isNotEmpty;
+
+/// The kind text of a row (D44): 「{종류} · {사유}」, or 「{종류}」 without a
+/// reason — the daily card's kind.
+String movementKindText(String movementType, String? reason) {
+  final type =
+      StockMovementType.fromCode(movementType)?.label ?? movementType;
+  final reasonLabel = StockReason.fromCode(reason)?.label;
+  return reasonLabel == null ? type : '$type · $reasonLabel';
+}
+
+/// One 「이 입고에서 나간 것」 line (D44): 「12/3 · 출고 · O-1 · A상사 · 2개」,
+/// null parts left out.
+String lotUseText(StockLotUse use) => [
+      _slashMonthDay(use.movedOn),
+      movementKindText(use.movementType, use.reason),
+      if (use.orderNumber != null) use.orderNumber!,
+      if (use.orderSellerName != null) use.orderSellerName!,
+      '${use.quantity}개',
+    ].join(' · ');
+
+/// One line of an opened history row (FEATURE_2612_06 D49).
+String mergedRowText(StockMergedRow row) => [
+      _slashMonthDay(row.movedOn),
+      movementKindText(row.movementType, row.reason),
+      '${row.quantity > 0 ? '+' : ''}${row.quantity}개',
+    ].join(' · ');
 
 /// The mark of a row whose day was corrected (FEATURE_2611_21 D24).
 const String dateEditedLabel = '날짜 고침';
@@ -456,6 +650,13 @@ class RowEditTarget {
   final RowEditDate? dateField;
   final List<StockDateEdit> dateEdits;
 
+  /// FEATURE_2612_06 D5 · D21: the 「맞는 개수」 field is on; false for a
+  /// photo-receipt intake and a share.
+  final bool correctable;
+
+  /// FEATURE_2612_06 D2: the count with its correction rows, null = none.
+  final int? correctedQuantity;
+
   const RowEditTarget({
     required this.movementId,
     required this.shareRecordId,
@@ -470,6 +671,8 @@ class RowEditTarget {
     required this.receiptId,
     required this.dateField,
     required this.dateEdits,
+    required this.correctable,
+    required this.correctedQuantity,
   });
 }
 
@@ -534,6 +737,10 @@ class DailyRowEdit {
   final int? cardId;
   final String? newMovedOn;
 
+  /// FEATURE_2612_06 D3: 「맞는 개수」, null = no correction.
+  final int? correctedQuantity;
+  final String? correctionNote;
+
   const DailyRowEdit({
     this.movementId,
     this.shareRecordId,
@@ -544,6 +751,8 @@ class DailyRowEdit {
     this.receiptId,
     this.cardId,
     this.newMovedOn,
+    this.correctedQuantity,
+    this.correctionNote,
   });
 }
 

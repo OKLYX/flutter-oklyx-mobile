@@ -61,7 +61,7 @@ class RowFillSheet extends StatelessWidget {
                   children: [
                     Text('주문번호 ${row.orderNumber ?? '-'}'),
                     Text('상품 ${row.productName}'),
-                    Text('빈 개수 ${-row.quantity}'),
+                    Text('빈 개수 ${row.emptyQuantity ?? 0}'),
                     const SizedBox(height: 16),
                     if (lots == null)
                       const AppLoading()

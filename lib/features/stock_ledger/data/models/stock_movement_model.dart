@@ -19,6 +19,10 @@ class StockMovementModel extends StockMovement {
     required super.movedOn,
     super.createdBy,
     super.notices,
+    super.ownQuantity,
+    super.shareNote,
+    super.orderNote,
+    super.mergedRows,
   });
 
   factory StockMovementModel.fromJson(Map<String, dynamic> json) {
@@ -42,9 +46,23 @@ class StockMovementModel extends StockMovement {
       purchaseRecordId: json['purchaseRecordId'] as int?,
       movedOn: json['movedOn'] as String? ?? '',
       createdBy: json['createdBy'] as String?,
+      ownQuantity: json['ownQuantity'] as int?,
+      shareNote: json['shareNote'] as String?,
+      orderNote: json['orderNote'] as String?,
       notices: ((json['notices'] as List<dynamic>?) ?? const [])
           .map((e) => e as String)
           .toList(),
+      mergedRows: ((json['mergedRows'] as List<dynamic>?) ?? const [])
+          .map((e) {
+        final m = e as Map<String, dynamic>;
+        return StockMergedRow(
+          movementId: m['movementId'] as int,
+          movedOn: m['movedOn'] as String,
+          movementType: m['movementType'] as String,
+          reason: m['reason'] as String?,
+          quantity: m['quantity'] as int,
+        );
+      }).toList(),
     );
   }
 }

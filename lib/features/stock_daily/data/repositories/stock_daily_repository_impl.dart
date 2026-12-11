@@ -86,6 +86,24 @@ class StockDailyRepositoryImpl implements StockDailyRepository {
       }, '저장하지 못했습니다.');
 
   @override
+  Future<Either<Failure, Unit>> correctRow(DailyCorrection correction) =>
+      _guard(() async {
+        await remoteDataSource.correctRow(correction);
+        return unit;
+      }, '저장하지 못했습니다.');
+
+  @override
+  Future<Either<Failure, List<CorrectionLot>>> attachLots(int movementId) =>
+      _guard(() => remoteDataSource.attachLots(movementId), '입고를 불러오지 못했습니다.');
+
+  @override
+  Future<Either<Failure, Unit>> attachRow(int movementId, int lotId) =>
+      _guard(() async {
+        await remoteDataSource.attachRow(movementId, lotId);
+        return unit;
+      }, '저장하지 못했습니다.');
+
+  @override
   Future<Either<Failure, List<DayReceipt>>> getDayReceipts(String date) =>
       _guard(
           () => remoteDataSource.getDayReceipts(date), '영수증 목록을 불러오지 못했습니다.');

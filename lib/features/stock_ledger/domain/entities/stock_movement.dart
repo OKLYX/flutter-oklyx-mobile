@@ -30,6 +30,22 @@ class StockMovement {
   /// (FEATURE_2610_19 D49 · D137). Empty elsewhere.
   final List<String> notices;
 
+  /// In a history filtered by a seller: how much that
+  /// seller's stock moved, corrections included (D45).
+  final int? ownQuantity;
+
+  /// In a history filtered by a seller: what an order
+  /// outbound row borrowed or lent, from the server (D46).
+  final String? shareNote;
+
+  /// In a history filtered by a seller: the order number
+  /// and the order's whole count, from the server (D45).
+  final String? orderNote;
+
+  /// The ledger rows this row merged — itself and its
+  /// corrections, each on its own day (D49).
+  final List<StockMergedRow> mergedRows;
+
   const StockMovement({
     required this.id,
     required this.productId,
@@ -47,5 +63,26 @@ class StockMovement {
     required this.movedOn,
     this.createdBy,
     this.notices = const [],
+    this.ownQuantity,
+    this.shareNote,
+    this.orderNote,
+    this.mergedRows = const [],
+  });
+}
+
+/// One ledger row inside a merged history row (FEATURE_2612_06 D49).
+class StockMergedRow {
+  final int movementId;
+  final String movedOn;
+  final String movementType;
+  final String? reason;
+  final int quantity;
+
+  const StockMergedRow({
+    required this.movementId,
+    required this.movedOn,
+    required this.movementType,
+    required this.reason,
+    required this.quantity,
   });
 }

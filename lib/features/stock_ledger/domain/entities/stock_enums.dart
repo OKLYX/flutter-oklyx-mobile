@@ -74,6 +74,7 @@ enum StockReason {
   supplierReturn,
   exchangeShip,
   countDiff,
+  correction,
   etc;
 
   String get code => switch (this) {
@@ -88,6 +89,7 @@ enum StockReason {
         StockReason.supplierReturn => 'SUPPLIER_RETURN',
         StockReason.exchangeShip => 'EXCHANGE_SHIP',
         StockReason.countDiff => 'COUNT_DIFF',
+        StockReason.correction => 'CORRECTION',
         StockReason.etc => 'ETC',
       };
 
@@ -103,6 +105,7 @@ enum StockReason {
         StockReason.supplierReturn => '매입처 반품',
         StockReason.exchangeShip => '교환 발송',
         StockReason.countDiff => '실사 차이',
+        StockReason.correction => '정정',
         StockReason.etc => '기타',
       };
 

@@ -7,18 +7,29 @@ import '../../domain/entities/stock_daily.dart';
 import '../../domain/entities/stock_fill.dart';
 import '../bloc/date_move_cubit.dart';
 import 'date_edit_history.dart';
+import 'row_details.dart';
 
 /// What the 「날짜 바꾸기」 sheet ended with (FEATURE_2611_21 D9 · D19):
 /// [movedOn] = the row moved there · [lotId] + [lotDay] = 「입고로 이동」 ·
-/// [fill] = [입고로 채우기] (FEATURE_2611_22 D3 ②).
+/// [fill] = [입고로 채우기] (FEATURE_2611_22 D3 ②) · [changed] = a
+/// correction or an attachment was saved · [fillLotId] = the incoming row
+/// whose count grew (FEATURE_2612_06 D11 · D34).
 class DateMoveResult {
   final String? movedOn;
   final int? lotId;
   final String? lotDay;
   final bool fill;
+  final int? fillLotId;
+  final bool changed;
 
-  const DateMoveResult(
-      {this.movedOn, this.lotId, this.lotDay, this.fill = false});
+  const DateMoveResult({
+    this.movedOn,
+    this.lotId,
+    this.lotDay,
+    this.fill = false,
+    this.fillLotId,
+    this.changed = false,
+  });
 }
 
 /// 「날짜 바꾸기」 sheet of 「일별 입출고 내역」 (FEATURE_2611_21 D9 · D17 · D20 ·
@@ -35,6 +46,10 @@ class DateMoveResult {
 ///   [sourceFixedMessage] when that lot has no value to fix · without a lot →
 ///   [noSourceMessage] (D20), with [입고로 채우기] under it when the row is
 ///   `fillable` (FEATURE_2611_22 D3 ② · D27).
+/// - FEATURE_2612_06: 「맞는 개수」 · 「메모」 under 「새 날짜」 (D3) ·
+///   「고친 입고」 for an old minus adjustment (D12 — picking one turns the
+///   other fields off) · [입고로 채우기] whether or not the row has a lot (D36) ·
+///   the row's [RowDetails] above the day corrections.
 ///
 /// ⚠️ Refusals and failures are shown inside the sheet in red.
 class DateMoveSheet extends StatelessWidget {
@@ -66,8 +81,15 @@ class DateMoveSheet extends StatelessWidget {
         listenWhen: (previous, current) => !previous.saved && current.saved,
         listener: (context, state) {
           final movedTo = state.movedTo;
-          Navigator.of(context)
-              .pop(movedTo == null ? null : DateMoveResult(movedOn: movedTo));
+          Navigator.of(context).pop(
+            movedTo == null && !state.changed
+                ? null
+                : DateMoveResult(
+                    movedOn: movedTo,
+                    changed: state.changed,
+                    fillLotId: state.fillLotId,
+                  ),
+          );
         },
         builder: (context, state) {
           final cubit = context.read<DateMoveCubit>();
@@ -77,6 +99,8 @@ class DateMoveSheet extends StatelessWidget {
               row.shares.any((s) => s.receiptKind == ReceiptKind.receipt);
           final lotId = row.sourceMovementId;
           final lotDay = row.sourceMovedOn;
+          final attaching = state.attachLotId != null;
+          final countOn = row.correctable && !state.busy && !attaching;
           return Column(
             children: [
               Padding(
@@ -105,7 +129,7 @@ class DateMoveSheet extends StatelessWidget {
                     if (row.orderNumber != null)
                       Text('주문번호 ${row.orderNumber}'),
                     Text('상품 ${row.productName}'),
-                    Text('수량 ${row.quantity}'),
+                    Text('수량 ${dailyQuantityText(row)}'),
                     Text('단가 ${unitPriceText(row.unitPrices)}'),
                     Text('금액 ${_amount(row.amount)}'),
                     const SizedBox(height: 16),
@@ -113,7 +137,7 @@ class DateMoveSheet extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
                     OutlinedButton.icon(
-                      onPressed: state.busy || locked
+                      onPressed: state.busy || locked || attaching
                           ? null
                           : () => _pickDay(context, cubit),
                       icon: const Icon(Icons.calendar_today, size: 16),
@@ -124,6 +148,52 @@ class DateMoveSheet extends StatelessWidget {
                         receiptShareDateMessage,
                         style: TextStyle(fontSize: 12, color: muted),
                       ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      initialValue: state.count,
+                      enabled: countOn,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: correctQuantityLabel),
+                      onChanged: cubit.setCount,
+                    ),
+                    if (!row.correctable)
+                      Text(
+                        photoReceiptCorrectionMessage,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      initialValue: state.note,
+                      enabled: countOn,
+                      maxLength: 500,
+                      decoration: const InputDecoration(
+                          labelText: correctionNoteLabel),
+                      onChanged: cubit.setNote,
+                    ),
+                    if (row.attachable) ...[
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<int>(
+                        initialValue: state.attachLotId,
+                        isExpanded: true,
+                        decoration:
+                            const InputDecoration(labelText: attachLotLabel),
+                        items: [
+                          const DropdownMenuItem<int>(
+                            child: Text(pickPlaceholder),
+                          ),
+                          for (final lot in state.attachLots)
+                            DropdownMenuItem<int>(
+                              value: lot.lotId,
+                              child: Text(
+                                attachLotText(lot),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: state.busy ? null : cubit.pickAttachLot,
+                      ),
+                    ],
                     if (row.quantity < 0) ...[
                       const SizedBox(height: 16),
                       if (lotId != null && lotDay != null) ...[
@@ -141,21 +211,21 @@ class DateMoveSheet extends StatelessWidget {
                             sourceFixedMessage,
                             style: TextStyle(fontSize: 12, color: muted),
                           ),
-                      ] else ...[
+                      ] else
                         Text(
                           noSourceMessage,
                           style: TextStyle(fontSize: 12, color: muted),
                         ),
-                        if (row.fillable)
-                          OutlinedButton(
-                            onPressed: state.busy
-                                ? null
-                                : () => Navigator.of(context)
-                                    .pop(const DateMoveResult(fill: true)),
-                            child: const Text(fillButtonLabel),
-                          ),
-                      ],
+                      if (row.fillable)
+                        OutlinedButton(
+                          onPressed: state.busy
+                              ? null
+                              : () => Navigator.of(context)
+                                  .pop(const DateMoveResult(fill: true)),
+                          child: const Text(fillButtonLabel),
+                        ),
                     ],
+                    RowDetails(row: row),
                     DateEditHistory(edits: row.dateEdits),
                     if (state.error.isNotEmpty) ...[
                       const SizedBox(height: 12),
@@ -173,7 +243,7 @@ class DateMoveSheet extends StatelessWidget {
                     onPressed: state.busy
                         ? null
                         : () => cubit.save(
-                              movementId: row.movementId,
+                              row: row,
                               date: date,
                             ),
                     child: state.busy

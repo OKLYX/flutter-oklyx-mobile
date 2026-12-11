@@ -134,5 +134,7 @@ class RowFillCubit extends Cubit<RowFillState> {
   }
 
   static int _start(StockDailyRow row, FillLot lot) =>
-      -row.quantity < lot.quantity ? -row.quantity : lot.quantity;
+      (row.emptyQuantity ?? 0) < lot.quantity
+          ? (row.emptyQuantity ?? 0)
+          : lot.quantity;
 }

@@ -6,7 +6,6 @@ import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
 import 'package:flutter_oklyn_mobile/features/purchase_list/presentation/widgets/product_thumbnail.dart';
 import 'package:flutter_oklyn_mobile/features/seller/domain/entities/seller.dart';
 import 'package:flutter_oklyn_mobile/features/seller/domain/usecases/get_sellers_usecase.dart';
-import 'package:flutter_oklyn_mobile/features/stock_ledger/domain/entities/stock_enums.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_card.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_filter_chip.dart';
@@ -23,9 +22,11 @@ import '../bloc/row_edit_cubit.dart';
 import '../bloc/row_fill_cubit.dart';
 import '../bloc/stock_daily_bloc.dart';
 import '../widgets/date_move_sheet.dart';
+import '../widgets/fill_flow_sheet.dart';
 import '../widgets/purchase_price_sheet.dart';
 import '../widgets/receipt_assign_sheet.dart';
 import '../widgets/row_edit_sheet.dart';
+import '../widgets/row_details.dart';
 import '../widgets/row_fill_sheet.dart';
 import '../widgets/seller_change_sheet.dart';
 
@@ -62,6 +63,9 @@ import '../widgets/seller_change_sheet.dart';
 ///   (D19). The screen day is [StockDailyBloc.day].
 /// - FEATURE_2611_22: a row that got its lot later shows `filledLaterLabel`
 ///   (D9) · [입고로 채우기] of [DateMoveSheet] opens [RowFillSheet] (D3 ②).
+/// - FEATURE_2612_06: the count shows 「19 → 4」 (D2) · a row with details has
+///   [펼치기] / [접기] and its [RowDetails] (D2 · D30 · D44) · a 「맞는 개수」
+///   that grew an intake row opens the 「채울까요?」 sheets (D11 · D34).
 class StockDailyPage extends StatelessWidget {
   const StockDailyPage({super.key});
 
@@ -184,21 +188,33 @@ class _StockDailyViewState extends State<_StockDailyView> {
     }
   }
 
-  Future<void> _openRowEdit(RowEditTarget target) async {
+  Future<void> _openRowEdit(RowEditTarget target, StockDailyRow? row) async {
     final bloc = context.read<StockDailyBloc>();
     final day = _day;
     // FEATURE_2611_21 D9: the sheet pops the day the row moved to ('' = kept).
-    final movedTo = await showAppSheet<String>(
+    final result = await showAppSheet<RowEditResult>(
       context,
       builder: (sheetContext) => BlocProvider(
         create: (_) => getIt<RowEditCubit>()..open(target, day),
-        child: RowEditSheet(date: day, target: target, sellers: _sellers),
+        child: RowEditSheet(
+          date: day,
+          target: target,
+          sellers: _sellers,
+          row: row,
+        ),
       ),
     );
-    if (movedTo != null && mounted) {
-      showSuccessToast(
-          context, movedTo.isEmpty ? '저장했습니다.' : movedMessage(movedTo));
-      bloc.add(LoadStockDaily(day));
+    if (result == null || !mounted) {
+      return;
+    }
+    final movedTo = result.movedTo;
+    showSuccessToast(
+        context, movedTo.isEmpty ? '저장했습니다.' : movedMessage(movedTo));
+    bloc.add(LoadStockDaily(day));
+    // FEATURE_2612_06 D11 · D34: a lot that grew may fill empty outbounds.
+    final fillLotId = result.fillLotId;
+    if (fillLotId != null && mounted) {
+      await showFillFlow(context, [fillLotId]);
     }
   }
 
@@ -210,7 +226,7 @@ class _StockDailyViewState extends State<_StockDailyView> {
     final result = await showAppSheet<DateMoveResult>(
       context,
       builder: (sheetContext) => BlocProvider(
-        create: (_) => getIt<DateMoveCubit>()..open(day),
+        create: (_) => getIt<DateMoveCubit>()..open(day, row),
         child: DateMoveSheet(date: day, row: row),
       ),
     );
@@ -228,9 +244,15 @@ class _StockDailyViewState extends State<_StockDailyView> {
       return;
     }
     final movedOn = result.movedOn;
-    if (movedOn != null) {
-      showSuccessToast(context, movedMessage(movedOn));
+    if (result.changed || movedOn != null) {
+      showSuccessToast(
+          context, movedOn != null ? movedMessage(movedOn) : '저장했습니다.');
       bloc.add(LoadStockDaily(day));
+    }
+    // FEATURE_2612_06 D11 · D34: an intake row that grew may fill outbounds.
+    final fillLotId = result.fillLotId;
+    if (fillLotId != null && mounted) {
+      await showFillFlow(context, [fillLotId]);
     }
   }
 
@@ -265,7 +287,7 @@ class _StockDailyViewState extends State<_StockDailyView> {
             for (final row in loaded.daily.rows) {
               final target = row.editTarget;
               if (row.movementId == loaded.focusId && target != null) {
-                _openRowEdit(target);
+                _openRowEdit(target, row);
               }
             }
           },
@@ -439,8 +461,15 @@ class _StockDailyViewState extends State<_StockDailyView> {
                   const AppEmpty(noMatchMessage)
                 else
                   for (final item in visible)
-                    _rowCard(context, item.row, item.shares, checked,
-                        highlighted: loaded.highlightId == item.row.movementId),
+                    _rowCard(
+                      context,
+                      item.row,
+                      item.shares,
+                      checked,
+                      highlighted: loaded.highlightId == item.row.movementId,
+                      detailsOpen:
+                          loaded.openRows.contains(item.row.movementId),
+                    ),
               ],
             );
           },
@@ -500,11 +529,10 @@ class _StockDailyViewState extends State<_StockDailyView> {
     List<StockDailyShare> shares,
     Set<String> checked, {
     required bool highlighted,
+    required bool detailsOpen,
   }) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final type =
-        StockMovementType.fromCode(row.movementType)?.label ?? row.movementType;
-    final reason = StockReason.fromCode(row.reason)?.label;
+    final kind = movementKindText(row.movementType, row.reason);
     final seller = row.undecidedLeft != null
         ? [
             ...row.owners,
@@ -520,12 +548,13 @@ class _StockDailyViewState extends State<_StockDailyView> {
     final bloc = context.read<StockDailyBloc>();
     final target = row.editTarget;
     // D1 · D2 · D16 · D22: count · unit price · amount (+ 「미기입」).
-    final priceLine = '${row.quantity}개 · 단가 ${unitPriceText(row.unitPrices)}'
+    final priceLine = '${dailyQuantityText(row)}개'
+        ' · 단가 ${unitPriceText(row.unitPrices)}'
         ' · $amount${row.priceFromBase ? ' · $priceFromBaseLabel' : ''}';
     return AppCard.row(
       onTap: target == null
           ? () => _openDateMove(row)
-          : () => _openRowEdit(target),
+          : () => _openRowEdit(target, row),
       child: ColoredBox(
         // FEATURE_2611_21 D19: the lot 「입고로 이동」 arrived at, without a sheet.
         color: highlighted ? AppColors.warningSurface : Colors.transparent,
@@ -552,9 +581,21 @@ class _StockDailyViewState extends State<_StockDailyView> {
             ),
             const SizedBox(height: 4),
             Text(priceLine),
+            // FEATURE_2612_06 D2 · D30 · D44: the row's details.
+            if (hasRowDetails(row)) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () =>
+                      bloc.add(ToggleStockDailyRow(row.movementId)),
+                  child: Text(detailsOpen ? collapseLabel : expandLabel),
+                ),
+              ),
+              if (detailsOpen) RowDetails(row: row),
+            ],
             Text(
               [
-                if (reason == null) type else '$type · $reason',
+                kind,
                 if (seller.isNotEmpty) seller,
                 if (row.orderNumber != null) '주문 ${row.orderNumber}',
                 if (row.dateEdits.isNotEmpty) dateEditedLabel,
@@ -580,7 +621,8 @@ class _StockDailyViewState extends State<_StockDailyView> {
                   ),
                   Expanded(
                     child: InkWell(
-                      onTap: () => _openRowEdit(share.editTargetOf(row)),
+                      onTap: () =>
+                          _openRowEdit(share.editTargetOf(row), null),
                       child: Text(
                         share.lineText,
                         style: TextStyle(fontSize: 12, color: muted),
