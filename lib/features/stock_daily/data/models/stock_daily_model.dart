@@ -79,6 +79,7 @@ class StockDailyRowModel extends StockDailyRow {
     required super.emptyQuantity,
     required super.allocations,
     required super.lotUses,
+    required super.amountBasis,
   });
 
   factory StockDailyRowModel.fromJson(Map<String, dynamic> json) =>
@@ -120,6 +121,7 @@ class StockDailyRowModel extends StockDailyRow {
             sellerChangeable: share['sellerChangeable'] as bool? ?? false,
             unitPrice: (share['unitPrice'] as num?)?.toDouble(),
             priceFromBase: share['priceFromBase'] as bool? ?? false,
+            amountBasis: AmountBasis.fromCode(share['amountBasis'] as String?),
           );
         }).toList(),
         // FEATURE_2611_17 D16 · D22 · D17: the unit prices, the 「미기입」 mark
@@ -189,6 +191,7 @@ class StockDailyRowModel extends StockDailyRow {
             quantity: use['quantity'] as int,
           );
         }).toList(),
+        amountBasis: AmountBasis.fromCode(json['amountBasis'] as String?),
       );
 }
 

@@ -156,6 +156,7 @@ class StockDailyRemoteDataSource {
       if (edit.correctedQuantity != null)
         'correctedQuantity': edit.correctedQuantity,
       if (edit.correctionNote != null) 'correctionNote': edit.correctionNote,
+      if (edit.keepTotal != null) 'keepTotal': edit.keepTotal,
     };
     final form = FormData.fromMap({
       if (photo != null)

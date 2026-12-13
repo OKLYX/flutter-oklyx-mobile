@@ -100,6 +100,9 @@ class StockDailyRow {
   final List<StockAllocationPiece> allocations;
   final List<StockLotUse> lotUses;
 
+  /// FEATURE_2612_09 D21: the purchase record's basis, else the lot's.
+  final AmountBasis? amountBasis;
+
   const StockDailyRow({
     required this.movementId,
     required this.movementType,
@@ -135,6 +138,7 @@ class StockDailyRow {
     required this.emptyQuantity,
     required this.allocations,
     required this.lotUses,
+    required this.amountBasis,
   });
 
   /// The row sheet target of this row, or null when the row has no sheet
@@ -173,6 +177,7 @@ class StockDailyRow {
       dateEdits: dateEdits,
       correctable: correctable,
       correctedQuantity: correctedQuantity,
+      amountBasis: amountBasis,
     );
   }
 
@@ -195,6 +200,26 @@ class StockDailyRow {
       receiptKind: kind,
       receiptId: receiptId,
     );
+  }
+}
+
+/// The side a person last typed (FEATURE_2612_09 D19 · D21) — the web
+/// `AmountBasis`; null on a row = not known (D15).
+enum AmountBasis {
+  total('TOTAL'),
+  unit('UNIT');
+
+  final String code;
+
+  const AmountBasis(this.code);
+
+  static AmountBasis? fromCode(String? code) {
+    for (final basis in values) {
+      if (basis.code == code) {
+        return basis;
+      }
+    }
+    return null;
   }
 }
 
@@ -251,6 +276,9 @@ class StockDailyShare {
   /// The unit price was filled from the registered price (D22).
   final bool priceFromBase;
 
+  /// The share record's basis (FEATURE_2612_09 D21).
+  final AmountBasis? amountBasis;
+
   const StockDailyShare({
     required this.recordId,
     required this.sellerId,
@@ -262,6 +290,7 @@ class StockDailyShare {
     required this.sellerChangeable,
     required this.unitPrice,
     required this.priceFromBase,
+    required this.amountBasis,
   });
 
   /// The share line (D8 · FEATURE_2611_17 D2 · D22), e.g.
@@ -293,6 +322,7 @@ class StockDailyShare {
         dateEdits: const [],
         correctable: false,
         correctedQuantity: null,
+        amountBasis: amountBasis,
       );
 
   /// The 「매입가 넣기」 target of this share of [row].
@@ -451,6 +481,7 @@ const String amountLabel = '금액';
 const String fieldEditLabel = '수정';
 const String fieldCancelLabel = '취소';
 const String memoNeedsCountMessage = '개수를 바꿔야 메모가 남습니다.';
+const String keepBasisMessage = '총액과 단가 중 지킬 값을 고르세요.';
 
 /// 「12/1」 of a yyyy-MM-dd day, no leading zeros (FEATURE_2612_06 §3-6).
 String _slashMonthDay(String day) {
@@ -594,6 +625,53 @@ String amountStartText(RowEditTarget target, {required bool unit}) {
   return value == value.truncateToDouble() ? '${value.toInt()}' : '$value';
 }
 
+/// The price field opens on 「단가」 for a UNIT row, otherwise 「총액」
+/// (FEATURE_2612_09 D13 · D24) — the web `startAmountMode`.
+bool startUnitMode(RowEditTarget target) =>
+    target.amountBasis == AmountBasis.unit;
+
+/// The 「지킬 값」 line shows (FEATURE_2612_09 D22 · D24 · PLAN R8)
+/// — the web `keepChoiceNeeded`.
+bool keepChoiceNeeded(
+  RowEditTarget target, {
+  required String count,
+  required String amount,
+  required bool unit,
+}) {
+  if (target.price == null ||
+      target.amountBasis != null ||
+      target.amount == null ||
+      target.movementId == null ||
+      !target.correctable) {
+    return false;
+  }
+  final typed = int.tryParse(count.trim());
+  if (typed == null ||
+      typed < 0 ||
+      typed == currentCount(target.quantity, target.correctedQuantity)) {
+    return false;
+  }
+  final amountText = amount.trim();
+  if (amountText.isNotEmpty) {
+    final start = amountStartText(target, unit: unit);
+    if (start.isEmpty ||
+        double.tryParse(amountText) != double.parse(start)) {
+      return false;
+    }
+  }
+  return singleUnitPrice(target.unitPrices) != null;
+}
+
+/// One choice of the 「지킬 값」 line: 「총액 ₩19,000 지킴」
+/// (FEATURE_2612_09 D24) — the same text as the web.
+String keepBasisText(RowEditTarget target, AmountBasis basis) {
+  if (basis == AmountBasis.total) {
+    return '총액 ${formatWonOrUnknown(target.amount)} 지킴';
+  }
+  final unit = formatWonOrUnknown(singleUnitPrice(target.unitPrices));
+  return '단가 $unit 지킴';
+}
+
 /// The chip of the daily list (FEATURE_2611_17 D4), in menu order.
 enum DailyChip {
   all('전체'),
@@ -712,6 +790,10 @@ class RowEditTarget {
   /// FEATURE_2612_06 D2: the count with its correction rows, null = none.
   final int? correctedQuantity;
 
+  /// FEATURE_2612_09 D13 · D21: the basis the price field opens on and
+  /// keeps; null = ask 「지킬 값」 (D24).
+  final AmountBasis? amountBasis;
+
   const RowEditTarget({
     required this.movementId,
     required this.shareRecordId,
@@ -729,6 +811,7 @@ class RowEditTarget {
     required this.dateEdits,
     required this.correctable,
     required this.correctedQuantity,
+    required this.amountBasis,
   });
 }
 
@@ -797,6 +880,9 @@ class DailyRowEdit {
   final int? correctedQuantity;
   final String? correctionNote;
 
+  /// FEATURE_2612_09 D24: 「총액 … 지킴」 picked — true or not sent.
+  final bool? keepTotal;
+
   const DailyRowEdit({
     this.movementId,
     this.shareRecordId,
@@ -809,6 +895,7 @@ class DailyRowEdit {
     this.newMovedOn,
     this.correctedQuantity,
     this.correctionNote,
+    this.keepTotal,
   });
 }
 
