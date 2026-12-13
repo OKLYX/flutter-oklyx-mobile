@@ -32,8 +32,9 @@ class RowEditResult {
 ///   same [target] and [date]) — the sheet reads every state from it and pops
 ///   the day the row moved to once the row was saved ('' = the day stayed).
 /// - Fields follow [target]: the 「개수」 and 「금액」 lines under the
-///   product name (FEATURE_2612_08 D1 · D2 — text with [수정], a field with
-///   [취소] after it; a 「미기입」 amount starts open), 「판매자」 (a dropdown
+///   product name (FEATURE_2612_09 D1 · D2 — text, and one [수정] that
+///   opens every field with one [취소]; the amount opens on the row's
+///   basis and asks 「지킬 값」 when needed), 「판매자」 (a dropdown
 ///   when the seller can change) and the receipt field ([RowEditReceipt]).
 /// - Picking a receipt of another payer asks first (「판매자 바뀜」).
 /// - 「날짜」 on top (FEATURE_2611_21 D9, [RowEditTarget.dateField]): locked =
@@ -87,6 +88,9 @@ class _RowEditSheetState extends State<RowEditSheet> {
     super.dispose();
   }
 
+  bool get _countEditable =>
+      widget.target.movementId != null && widget.target.correctable;
+
   Future<void> _pickPhoto(RowEditCubit cubit, ImageSource source) async {
     // Same downscale as the receipt check-in sheet.
     final picked = await _picker.pickImage(
@@ -101,26 +105,32 @@ class _RowEditSheetState extends State<RowEditSheet> {
     cubit.setPhoto(File(picked.path));
   }
 
-  void _cancelCount(RowEditCubit cubit) {
+  void _openEdit(RowEditCubit cubit) {
+    _amount.text =
+        amountStartText(widget.target, unit: startUnitMode(widget.target));
+    cubit.openEdit(widget.target);
+  }
+
+  void _cancelEdit(RowEditCubit cubit) {
     final target = widget.target;
     _count.text = '${currentCount(target.quantity, target.correctedQuantity)}';
     _note.clear();
-    cubit.closeCount();
-  }
-
-  void _openPrice(RowEditCubit cubit) {
-    _amount.text = amountStartText(widget.target, unit: false);
-    cubit.openPrice();
-  }
-
-  void _closePrice(RowEditCubit cubit) {
     _amount.clear();
-    cubit.closePrice();
+    cubit.closeEdit(widget.target);
+  }
+
+  void _refreshKeepLine(RowEditCubit cubit) {
+    cubit.refreshKeepLine(
+      widget.target,
+      count: _count.text,
+      amount: _amount.text,
+    );
   }
 
   void _changeUnitMode(RowEditCubit cubit, {required bool unit}) {
     _amount.text = amountStartText(widget.target, unit: unit);
     cubit.setUnitMode(unit: unit);
+    _refreshKeepLine(cubit);
   }
 
   String _sellerName(int? sellerId) {
@@ -340,8 +350,8 @@ class _RowEditSheetState extends State<RowEditSheet> {
     ];
   }
 
-  /// FEATURE_2612_08 D1 · D2 · D4 · D7: the 「개수」 line — text with [수정],
-  /// or its field with [취소] and 「메모」 under it.
+  /// FEATURE_2612_09 D1 · D2 · D5: the 「개수」 line — text with the one
+  /// [수정] of a correctable row, or its field with [취소] and 「메모」 under it.
   List<Widget> _countField(
     RowEditCubit cubit,
     RowEditState state,
@@ -355,14 +365,14 @@ class _RowEditSheetState extends State<RowEditSheet> {
         children: [
           const Text(countLabel, style: TextStyle(fontWeight: FontWeight.w500)),
           const SizedBox(width: 8),
-          if (!state.countOpen) ...[
+          if (!state.editOpen || !_countEditable) ...[
             Text(
               editCountText(target.quantity, target.correctedQuantity),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
-            if (target.movementId != null && target.correctable)
+            if (_countEditable && !state.editOpen)
               TextButton(
-                onPressed: state.busy ? null : cubit.openCount,
+                onPressed: state.busy ? null : () => _openEdit(cubit),
                 child: const Text(fieldEditLabel),
               ),
           ] else ...[
@@ -371,10 +381,11 @@ class _RowEditSheetState extends State<RowEditSheet> {
                 controller: _count,
                 enabled: !state.busy,
                 keyboardType: TextInputType.number,
+                onChanged: (_) => _refreshKeepLine(cubit),
               ),
             ),
             TextButton(
-              onPressed: state.busy ? null : () => _cancelCount(cubit),
+              onPressed: state.busy ? null : () => _cancelEdit(cubit),
               child: const Text(fieldCancelLabel),
             ),
           ],
@@ -387,7 +398,7 @@ class _RowEditSheetState extends State<RowEditSheet> {
           photoReceiptCorrectionMessage,
           style: TextStyle(fontSize: 12, color: muted),
         ),
-      if (state.countOpen) ...[
+      if (state.editOpen && _countEditable) ...[
         const SizedBox(height: 8),
         _label(correctionNoteLabel),
         TextField(controller: _note, enabled: !state.busy, maxLength: 500),
@@ -398,7 +409,7 @@ class _RowEditSheetState extends State<RowEditSheet> {
 
   List<Widget> _priceField(RowEditCubit cubit, RowEditState state) {
     final target = widget.target;
-    if (!state.priceOpen) {
+    if (!state.editOpen || target.price == null) {
       return [
         Row(
           children: [
@@ -414,9 +425,9 @@ class _RowEditSheetState extends State<RowEditSheet> {
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
-            if (target.price != null)
+            if (target.price != null && !_countEditable && !state.editOpen)
               TextButton(
-                onPressed: state.busy ? null : () => _openPrice(cubit),
+                onPressed: state.busy ? null : () => _openEdit(cubit),
                 child: const Text(fieldEditLabel),
               ),
           ],
@@ -449,18 +460,44 @@ class _RowEditSheetState extends State<RowEditSheet> {
               enabled: !state.busy,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => _refreshKeepLine(cubit),
               decoration: InputDecoration(
                 labelText: target.amount == null ? '금액 (비우면 그대로)' : null,
               ),
             ),
           ),
-          if (target.amount != null)
+          if (!_countEditable)
             TextButton(
-              onPressed: state.busy ? null : () => _closePrice(cubit),
+              onPressed: state.busy ? null : () => _cancelEdit(cubit),
               child: const Text(fieldCancelLabel),
             ),
         ],
       ),
+      if (state.keepAsked)
+        RadioGroup<AmountBasis>(
+          groupValue: state.keepBasis,
+          onChanged: cubit.pickKeepBasis,
+          child: Column(
+            children: [
+              RadioListTile<AmountBasis>(
+                value: AmountBasis.total,
+                enabled: !state.busy,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(keepBasisText(target, AmountBasis.total)),
+              ),
+              RadioListTile<AmountBasis>(
+                value: AmountBasis.unit,
+                enabled: !state.busy,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(keepBasisText(target, AmountBasis.unit)),
+              ),
+            ],
+          ),
+        ),
       if (target.price == RowEditPrice.purchase)
         Row(
           children: [

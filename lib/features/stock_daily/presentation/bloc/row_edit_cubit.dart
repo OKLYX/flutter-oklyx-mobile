@@ -60,12 +60,14 @@ class RowEditState {
   /// opens the 「채울까요?」 sheets for it after the save.
   final int? fillLotId;
 
-  /// FEATURE_2612_08 D1 · D7: the 「개수」 field and 「메모」 are open.
-  final bool countOpen;
+  /// FEATURE_2612_09 D1 · D2: [수정] opened every field of the row.
+  final bool editOpen;
 
-  /// FEATURE_2612_08 D1 · D3: the amount field is open — from the start
-  /// for a 「미기입」 amount with a price field.
-  final bool priceOpen;
+  /// FEATURE_2612_09 D24: the 「지킬 값」 line shows.
+  final bool keepAsked;
+
+  /// The 「지킬 값」 pick, null = none; kept until [취소] (PLAN R8).
+  final AmountBasis? keepBasis;
 
   const RowEditState({
     this.cards = const [],
@@ -82,8 +84,9 @@ class RowEditState {
     this.movedOn = '',
     this.movedTo,
     this.fillLotId,
-    this.countOpen = false,
-    this.priceOpen = false,
+    this.editOpen = false,
+    this.keepAsked = false,
+    this.keepBasis,
   });
 
   /// The day receipt picked in the 「영수증」 field, or null.
@@ -116,8 +119,10 @@ class RowEditState {
     String? movedOn,
     String? movedTo,
     int? fillLotId,
-    bool? countOpen,
-    bool? priceOpen,
+    bool? editOpen,
+    bool? keepAsked,
+    AmountBasis? keepBasis,
+    bool clearKeepBasis = false,
   }) =>
       RowEditState(
         cards: cards ?? this.cards,
@@ -134,8 +139,9 @@ class RowEditState {
         movedOn: movedOn ?? this.movedOn,
         movedTo: movedTo ?? this.movedTo,
         fillLotId: fillLotId ?? this.fillLotId,
-        countOpen: countOpen ?? this.countOpen,
-        priceOpen: priceOpen ?? this.priceOpen,
+        editOpen: editOpen ?? this.editOpen,
+        keepAsked: keepAsked ?? this.keepAsked,
+        keepBasis: clearKeepBasis ? null : (keepBasis ?? this.keepBasis),
       );
 }
 
@@ -167,7 +173,7 @@ class RowEditCubit extends Cubit<RowEditState> {
     emit(state.copyWith(
       sellerId: target.sellerId,
       movedOn: date,
-      priceOpen: target.price != null && target.amount == null,
+      unitMode: startUnitMode(target),
     ));
     final cardResult = await getSellerCardsUseCase();
     final cards = cardResult.fold((_) => const <SellerCard>[], (list) => list);
@@ -252,52 +258,74 @@ class RowEditCubit extends Cubit<RowEditState> {
     emit(state.copyWith(movedOn: day, error: ''));
   }
 
-  /// 「개수」 [수정] (FEATURE_2612_08 D1).
-  void openCount() {
-    if (state.busy) {
-      return;
-    }
-    emit(state.copyWith(countOpen: true, error: ''));
-  }
-
-  /// 「개수」 [취소] — the sheet resets the count and 「메모」 texts.
-  void closeCount() {
-    if (state.busy) {
-      return;
-    }
-    emit(state.copyWith(countOpen: false, error: ''));
-  }
-
-  /// 「금액」 [수정] — 「총액」, base price on (FEATURE_2612_08 D5 · D6).
-  void openPrice() {
+  /// The one [수정] (FEATURE_2612_09 D1 · D4 · D13) — the sheet fills the
+  /// amount field with `amountStartText` on the same basis.
+  void openEdit(RowEditTarget target) {
     if (state.busy) {
       return;
     }
     emit(state.copyWith(
-      priceOpen: true,
-      unitMode: false,
+      editOpen: true,
+      unitMode: startUnitMode(target),
       reflect: true,
       error: '',
     ));
   }
 
-  /// 「금액」 [취소] — 「총액」, base price on; the sheet clears the field.
-  void closePrice() {
+  /// The one [취소] (FEATURE_2612_09 D2) — the sheet resets the count,
+  /// 「메모」 and amount texts.
+  void closeEdit(RowEditTarget target) {
     if (state.busy) {
       return;
     }
     emit(state.copyWith(
-      priceOpen: false,
-      unitMode: false,
+      editOpen: false,
+      unitMode: startUnitMode(target),
       reflect: true,
+      keepAsked: false,
+      clearKeepBasis: true,
       error: '',
     ));
+  }
+
+  /// The sheet calls it after the count or amount text or the basis changed
+  /// (FEATURE_2612_09 D24).
+  void refreshKeepLine(
+    RowEditTarget target, {
+    required String count,
+    required String amount,
+  }) {
+    if (state.busy) {
+      return;
+    }
+    emit(state.copyWith(
+      keepAsked: state.editOpen &&
+          keepChoiceNeeded(
+            target,
+            count: count,
+            amount: amount,
+            unit: state.unitMode,
+          ),
+    ));
+  }
+
+  /// A 「지킬 값」 choice (FEATURE_2612_09 D24).
+  void pickKeepBasis(AmountBasis? basis) {
+    if (state.busy) {
+      return;
+    }
+    if (basis == null) {
+      return;
+    }
+    emit(state.copyWith(keepBasis: basis, error: ''));
   }
 
   /// [저장] — [amount] = the amount field text, sent only while the field is
   /// open and its number changed (FEATURE_2612_08 D6) · [count] · [note] =
   /// 「개수」 · 「메모」 (FEATURE_2612_06 D3 · D9); a 「메모」 with the count
-  /// kept is refused (FEATURE_2612_08 D7).
+  /// kept is refused (FEATURE_2612_08 D7); a changed count keeps the basis
+  /// value — a UNIT row or 「단가 … 지킴」 sends the unit price, 「총액 … 지킴」
+  /// sends keepTotal (FEATURE_2612_09 R7 · R11).
   Future<void> save({
     required String date,
     required RowEditTarget target,
@@ -308,7 +336,7 @@ class RowEditCubit extends Cubit<RowEditState> {
     if (state.busy) {
       return;
     }
-    final text = state.priceOpen ? amount.trim() : '';
+    final text = state.editOpen ? amount.trim() : '';
     double? value;
     if (text.isNotEmpty) {
       value = double.tryParse(text);
@@ -323,7 +351,7 @@ class RowEditCubit extends Cubit<RowEditState> {
     }
     final current = currentCount(target.quantity, target.correctedQuantity);
     var corrected = current;
-    if (state.countOpen) {
+    if (state.editOpen) {
       final parsed = int.tryParse(count.trim());
       if (parsed == null || parsed < 0) {
         emit(state.copyWith(error: countErrorMessage));
@@ -336,6 +364,18 @@ class RowEditCubit extends Cubit<RowEditState> {
       emit(state.copyWith(error: memoNeedsCountMessage));
       return;
     }
+    final keepAsked = state.editOpen &&
+        keepChoiceNeeded(
+          target,
+          count: count,
+          amount: amount,
+          unit: state.unitMode,
+        );
+    if (keepAsked && state.keepBasis == null) {
+      emit(state.copyWith(error: keepBasisMessage));
+      return;
+    }
+    final keep = keepAsked ? state.keepBasis : null;
     final newReceipt = target.receipt == RowEditReceipt.pick &&
         state.receiptChoice == kNewRowEditReceipt;
     final photo = newReceipt || target.receipt == RowEditReceipt.laterPhoto
@@ -371,13 +411,21 @@ class RowEditCubit extends Cubit<RowEditState> {
       emit(state.copyWith(error: '바꿀 내용이 없습니다.'));
       return;
     }
+    final keptUnit = singleUnitPrice(target.unitPrices);
+    final sendKeptUnit = target.price != null &&
+        value == null &&
+        countChanged &&
+        keptUnit != null &&
+        (target.amountBasis == AmountBasis.unit || keep == AmountBasis.unit);
     final movementId = target.movementId;
     final edit = DailyRowEdit(
       movementId: movementId,
       shareRecordId: movementId == null ? target.shareRecordId : null,
       sellerId: sellerChanged ? sellerId : null,
       totalAmount: state.unitMode ? null : value,
-      unitPrice: state.unitMode ? value : null,
+      unitPrice: value != null
+          ? (state.unitMode ? value : null)
+          : (sendKeptUnit ? keptUnit : null),
       reflectToBasePrice:
           target.price == RowEditPrice.purchase ? state.reflect : null,
       receiptId: receiptId,
@@ -387,6 +435,7 @@ class RowEditCubit extends Cubit<RowEditState> {
       correctionNote: countChanged && note.trim().isNotEmpty
           ? note.trim()
           : null,
+      keepTotal: keep == AmountBasis.total ? true : null,
     );
     emit(state.copyWith(busy: true, error: ''));
     final result = await editDailyRowUseCase(date, photo, edit);
