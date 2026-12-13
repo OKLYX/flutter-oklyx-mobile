@@ -22,7 +22,7 @@ class DateMoveState {
   /// The day the row moved to; null = [저장] with the same day (no request).
   final String? movedTo;
 
-  /// FEATURE_2612_06 D3: 「맞는 개수」 (text) · 「메모」.
+  /// FEATURE_2612_06 D3: 「개수」 (text) · 「메모」.
   final String count;
   final String note;
 
@@ -38,6 +38,12 @@ class DateMoveState {
   /// FEATURE_2612_06: a correction or an attachment was saved.
   final bool changed;
 
+  /// FEATURE_2612_08 D10: the 「개수」 field and 「메모」 are open.
+  final bool countOpen;
+
+  /// FEATURE_2612_08 D10 · D11: the count the field starts at (text).
+  final String startCount;
+
   const DateMoveState({
     this.movedOn = '',
     this.busy = false,
@@ -50,6 +56,8 @@ class DateMoveState {
     this.attachLotId,
     this.fillLotId,
     this.changed = false,
+    this.countOpen = false,
+    this.startCount = '',
   });
 
   DateMoveState copyWith({
@@ -65,6 +73,8 @@ class DateMoveState {
     bool clearAttachLotId = false,
     int? fillLotId,
     bool? changed,
+    bool? countOpen,
+    String? startCount,
   }) =>
       DateMoveState(
         movedOn: movedOn ?? this.movedOn,
@@ -79,6 +89,8 @@ class DateMoveState {
             clearAttachLotId ? null : (attachLotId ?? this.attachLotId),
         fillLotId: fillLotId ?? this.fillLotId,
         changed: changed ?? this.changed,
+        countOpen: countOpen ?? this.countOpen,
+        startCount: startCount ?? this.startCount,
       );
 }
 
@@ -88,7 +100,7 @@ class DateMoveState {
 /// (order outbound · return · disposal · adjust − · undecided intake).
 /// **File**: lib/features/stock_daily/presentation/bloc/date_move_cubit.dart
 ///
-/// - FEATURE_2612_06: 「맞는 개수」 · 「메모」 (D3) and 「고친 입고」 of an old
+/// - FEATURE_2612_06: 「개수」 · 「메모」 (D3) and 「고친 입고」 of an old
 ///   minus adjustment (D12); [save] goes attach → correction (+ day) → day
 ///   only → nothing.
 /// - [저장] with nothing changed closes the sheet without a request.
@@ -111,10 +123,8 @@ class DateMoveCubit extends Cubit<DateMoveState> {
   /// attachable row loads its 「고친 입고」 choices (a failure = an empty list
   /// with the text).
   Future<void> open(String date, StockDailyRow row) async {
-    emit(DateMoveState(
-      movedOn: date,
-      count: '${currentCount(row.quantity, row.correctedQuantity)}',
-    ));
+    final start = '${currentCount(row.quantity, row.correctedQuantity)}';
+    emit(DateMoveState(movedOn: date, count: start, startCount: start));
     if (!row.attachable) {
       return;
     }
@@ -128,7 +138,28 @@ class DateMoveCubit extends Cubit<DateMoveState> {
     );
   }
 
-  /// 「맞는 개수」 was typed.
+  /// 「개수」 [수정] (FEATURE_2612_08 D10).
+  void openCount() {
+    if (state.busy) {
+      return;
+    }
+    emit(state.copyWith(countOpen: true, error: ''));
+  }
+
+  /// 「개수」 [취소] — the typed count and 「메모」 are dropped (D2).
+  void closeCount() {
+    if (state.busy) {
+      return;
+    }
+    emit(state.copyWith(
+      countOpen: false,
+      count: state.startCount,
+      note: '',
+      error: '',
+    ));
+  }
+
+  /// 「개수」 was typed.
   void setCount(String count) {
     if (state.busy) {
       return;
@@ -144,14 +175,19 @@ class DateMoveCubit extends Cubit<DateMoveState> {
     emit(state.copyWith(note: note));
   }
 
-  /// 「고친 입고」 was picked; null = 「고르세요」.
+  /// 「고친 입고」 was picked; null = 「고르세요」. Picking a lot closes the
+  /// 「개수」 field and drops what was typed (FEATURE_2612_08 D11).
   void pickAttachLot(int? lotId) {
     if (state.busy) {
       return;
     }
+    final picked = lotId != null;
     emit(state.copyWith(
       attachLotId: lotId,
       clearAttachLotId: lotId == null,
+      countOpen: picked ? false : null,
+      count: picked ? state.startCount : null,
+      note: picked ? '' : null,
       error: '',
     ));
   }
@@ -166,8 +202,9 @@ class DateMoveCubit extends Cubit<DateMoveState> {
 
   /// [저장] of [row] shown on the screen day [date] (FEATURE_2612_06 —
   /// the same order as the web): ① a picked 「고친 입고」 → attach ② a
-  /// changed 「맞는 개수」 → correction (+ the new day) ③ the day only →
+  /// changed 「개수」 → correction (+ the new day) ③ the day only →
   /// move ④ nothing → close.
+  /// A 「메모」 with the count kept is refused (FEATURE_2612_08 D7 · D13).
   Future<void> save({required StockDailyRow row, required String date}) async {
     if (state.busy) {
       return;
@@ -187,7 +224,7 @@ class DateMoveCubit extends Cubit<DateMoveState> {
     }
     final current = currentCount(row.quantity, row.correctedQuantity);
     var corrected = current;
-    if (row.correctable) {
+    if (state.countOpen) {
       final parsed = int.tryParse(state.count.trim());
       if (parsed == null || parsed < 0) {
         emit(state.copyWith(error: countErrorMessage));
@@ -196,6 +233,10 @@ class DateMoveCubit extends Cubit<DateMoveState> {
       corrected = parsed;
     }
     final dateChanged = state.movedOn != date;
+    if (state.note.trim().isNotEmpty && corrected == current) {
+      emit(state.copyWith(error: memoNeedsCountMessage));
+      return;
+    }
     if (corrected != current) {
       final day = state.movedOn;
       final note = state.note.trim();

@@ -162,6 +162,7 @@ class StockDailyRow {
       sellerId: seller,
       sellerName: name,
       amount: amount,
+      unitPrices: unitPrices,
       sellerEditable: sellerChangeable,
       price: price,
       receipt: recordId != null && kind != null ? kind.editField : null,
@@ -281,6 +282,9 @@ class StockDailyShare {
         sellerId: sellerId,
         sellerName: sellerName,
         amount: amount,
+        unitPrices: unitPrice == null
+            ? null
+            : [UnitCount(unitPrice: unitPrice!, quantity: quantity)],
         sellerEditable: sellerChangeable,
         price: RowEditPrice.purchase,
         receipt: receiptKind.editField,
@@ -410,7 +414,7 @@ class CorrectionLot {
   });
 }
 
-/// The 「맞는 개수」 save of a row without a price field (FEATURE_2612_06 D3)
+/// The 「개수」 save of a row without a price field (FEATURE_2612_06 D3)
 /// — [note] / [newMovedOn] null = not sent.
 class DailyCorrection {
   final int movementId;
@@ -428,7 +432,6 @@ class DailyCorrection {
 
 /// The fixed texts of the correction (FEATURE_2612_06 §3-6) — the same texts
 /// as the web.
-const String correctQuantityLabel = '맞는 개수';
 const String correctionNoteLabel = '메모';
 const String attachLotLabel = '고친 입고';
 const String correctionsTitle = '정정 내역';
@@ -438,8 +441,16 @@ const String collapseLabel = '접기';
 const String photoReceiptCorrectionMessage =
     '사진 영수증으로 들어온 입고는 정정할 수 없습니다.';
 const String pickPlaceholder = '고르세요';
-const String countErrorMessage = '맞는 개수는 0 이상이어야 합니다.';
+const String countErrorMessage = '개수는 0 이상이어야 합니다.';
 const String lotUsesTitle = '이 입고에서 나간 것';
+
+/// The fixed texts of the 「개수」 and 「금액」 lines of the row sheets
+/// (FEATURE_2612_08 D2 · D7) — the same texts as the web.
+const String countLabel = '개수';
+const String amountLabel = '금액';
+const String fieldEditLabel = '수정';
+const String fieldCancelLabel = '취소';
+const String memoNeedsCountMessage = '개수를 바꿔야 메모가 남습니다.';
 
 /// 「12/1」 of a yyyy-MM-dd day, no leading zeros (FEATURE_2612_06 §3-6).
 String _slashMonthDay(String day) {
@@ -455,10 +466,20 @@ String dailyQuantityText(StockDailyRow row) {
       : '${row.quantity} → $corrected';
 }
 
-/// The 「맞는 개수」 a sheet starts at — the count with its corrections,
-/// without the sign (D3).
+/// The count a row sheet shows and its 「개수」 field starts at — the
+/// count with its corrections, without the sign (FEATURE_2612_06 D3 ·
+/// FEATURE_2612_08 D2).
 int currentCount(int quantity, int? correctedQuantity) =>
     (correctedQuantity ?? quantity).abs();
+
+/// The big count of a row sheet: 「4개」 (FEATURE_2612_08 D2 · D10).
+String editCountText(int quantity, int? correctedQuantity) =>
+    '${currentCount(quantity, correctedQuantity)}개';
+
+/// The small line under the count of a corrected row: 「19 → 4개」;
+/// null without corrections (FEATURE_2612_08 D2).
+String? correctedCountText(StockDailyRow row) =>
+    row.correctedQuantity == null ? null : '${dailyQuantityText(row)}개';
 
 /// The lot breakdown (D30): 「12/1 입고 2개 · 12/5 입고 1개」, the row itself
 /// as 「새 입고 N개」 (D37).
@@ -541,6 +562,36 @@ String unitPriceText(List<UnitCount>? unitPrices) {
   return unitPrices
       .map((u) => '${formatShareAmount(u.unitPrice)}×${u.quantity}')
       .join(' · ');
+}
+
+/// 「₩57,000」, or 「미기입」 for null — the same text as the web
+/// (FEATURE_2612_08 D2).
+String formatWonOrUnknown(double? amount) => amount == null
+    ? '미기입'
+    : '₩${NumberFormat('#,##0', 'ko_KR').format(amount)}';
+
+/// The one unit price of a row sheet, or null (「미기입」) — the rows it
+/// opens carry one price (FEATURE_2612_08 D2 · D6).
+double? singleUnitPrice(List<UnitCount>? unitPrices) =>
+    unitPrices != null && unitPrices.length == 1
+        ? unitPrices.first.unitPrice
+        : null;
+
+/// The amount line of the row sheet: 「총액 ₩57,000 (단가 ₩3,000)」
+/// (FEATURE_2612_08 D2).
+String amountLineText(double? amount, List<UnitCount>? unitPrices) {
+  final unit = formatWonOrUnknown(singleUnitPrice(unitPrices));
+  return '총액 ${formatWonOrUnknown(amount)} (단가 $unit)';
+}
+
+/// What the amount field holds when it opens on that basis — the current
+/// value, empty for 「미기입」 (FEATURE_2612_08 D6).
+String amountStartText(RowEditTarget target, {required bool unit}) {
+  final value = unit ? singleUnitPrice(target.unitPrices) : target.amount;
+  if (value == null) {
+    return '';
+  }
+  return value == value.truncateToDouble() ? '${value.toInt()}' : '$value';
 }
 
 /// The chip of the daily list (FEATURE_2611_17 D4), in menu order.
@@ -641,8 +692,12 @@ class RowEditTarget {
   final int sellerId;
   final String sellerName;
 
-  /// 「지금 금액」, null = 「미기입」.
+  /// The current total, null = 「미기입」.
   final double? amount;
+
+  /// The unit prices behind [amount], null = 「미기입」 (FEATURE_2612_08
+  /// D2 · D6).
+  final List<UnitCount>? unitPrices;
   final bool sellerEditable;
   final RowEditPrice? price;
   final RowEditReceipt? receipt;
@@ -650,8 +705,8 @@ class RowEditTarget {
   final RowEditDate? dateField;
   final List<StockDateEdit> dateEdits;
 
-  /// FEATURE_2612_06 D5 · D21: the 「맞는 개수」 field is on; false for a
-  /// photo-receipt intake and a share.
+  /// FEATURE_2612_06 D5 · D21: the 「개수」 [수정] is on; false for a
+  /// photo-receipt intake and a share (FEATURE_2612_08 D4).
   final bool correctable;
 
   /// FEATURE_2612_06 D2: the count with its correction rows, null = none.
@@ -665,6 +720,7 @@ class RowEditTarget {
     required this.sellerId,
     required this.sellerName,
     required this.amount,
+    required this.unitPrices,
     required this.sellerEditable,
     required this.price,
     required this.receipt,
@@ -737,7 +793,7 @@ class DailyRowEdit {
   final int? cardId;
   final String? newMovedOn;
 
-  /// FEATURE_2612_06 D3: 「맞는 개수」, null = no correction.
+  /// FEATURE_2612_06 D3: 「개수」, null = no correction.
   final int? correctedQuantity;
   final String? correctionNote;
 

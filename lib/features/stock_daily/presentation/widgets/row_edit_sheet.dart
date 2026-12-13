@@ -16,7 +16,7 @@ import 'row_details.dart';
 
 /// What the row sheet ended with (FEATURE_2611_21 D9 · FEATURE_2612_06 D11):
 /// [movedTo] = the day the row moved to ('' = the day stayed) · [fillLotId] =
-/// the lot whose 「맞는 개수」 grew, null = none.
+/// the lot whose 「개수」 grew, null = none.
 class RowEditResult {
   final String movedTo;
   final int? fillLotId;
@@ -31,16 +31,17 @@ class RowEditResult {
 /// - Open it inside a `BlocProvider` of a new [RowEditCubit] (opened with the
 ///   same [target] and [date]) — the sheet reads every state from it and pops
 ///   the day the row moved to once the row was saved ('' = the day stayed).
-/// - Fields follow [target]: 「판매자」 (a dropdown when the seller can change),
-///   the price (「총액」/「단가」 + amount, 「상품 기준가에 반영」 for a
-///   purchase) and the receipt field ([RowEditReceipt]).
+/// - Fields follow [target]: the 「개수」 and 「금액」 lines under the
+///   product name (FEATURE_2612_08 D1 · D2 — text with [수정], a field with
+///   [취소] after it; a 「미기입」 amount starts open), 「판매자」 (a dropdown
+///   when the seller can change) and the receipt field ([RowEditReceipt]).
 /// - Picking a receipt of another payer asks first (「판매자 바뀜」).
 /// - 「날짜」 on top (FEATURE_2611_21 D9, [RowEditTarget.dateField]): locked =
 ///   off with [receiptRowDateMessage]; a share has none. The row's day
 ///   corrections are listed last (D24).
-/// - FEATURE_2612_06: a row (not a share) has 「맞는 개수」 · 「메모」 under
-///   「판매자」 (D3 · D9) — off with [photoReceiptCorrectionMessage] for a
-///   photo-receipt intake (D21); [row] adds its [RowDetails] above the day
+/// - FEATURE_2612_06: a photo-receipt intake shows its count as text with
+///   [photoReceiptCorrectionMessage] (D21); 「메모」 opens with the count
+///   field (FEATURE_2612_08 D7); [row] adds its [RowDetails] above the day
 ///   corrections (D2 · D30 · D44). The sheet pops a [RowEditResult].
 ///
 /// ⚠️ Refusals and failures are shown inside the sheet in red.
@@ -100,9 +101,27 @@ class _RowEditSheetState extends State<RowEditSheet> {
     cubit.setPhoto(File(picked.path));
   }
 
-  static String _currentAmount(double? amount) => amount == null
-      ? '미기입'
-      : '₩${NumberFormat('#,##0', 'ko_KR').format(amount)}';
+  void _cancelCount(RowEditCubit cubit) {
+    final target = widget.target;
+    _count.text = '${currentCount(target.quantity, target.correctedQuantity)}';
+    _note.clear();
+    cubit.closeCount();
+  }
+
+  void _openPrice(RowEditCubit cubit) {
+    _amount.text = amountStartText(widget.target, unit: false);
+    cubit.openPrice();
+  }
+
+  void _closePrice(RowEditCubit cubit) {
+    _amount.clear();
+    cubit.closePrice();
+  }
+
+  void _changeUnitMode(RowEditCubit cubit, {required bool unit}) {
+    _amount.text = amountStartText(widget.target, unit: unit);
+    cubit.setUnitMode(unit: unit);
+  }
 
   String _sellerName(int? sellerId) {
     for (final seller in widget.sellers) {
@@ -201,16 +220,11 @@ class _RowEditSheetState extends State<RowEditSheet> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     ..._dateField(cubit, state, muted),
-                    Text('${target.productName} ${target.quantity}개'),
-                    Text(
-                      '지금 금액 ${_currentAmount(target.amount)}',
-                      style: TextStyle(fontSize: 12, color: muted),
-                    ),
+                    Text(target.productName),
                     const SizedBox(height: 16),
+                    ..._countField(cubit, state, muted),
+                    ..._priceField(cubit, state),
                     ..._sellerField(cubit, state, muted),
-                    if (target.movementId != null)
-                      ..._countField(state, muted),
-                    if (target.price != null) ..._priceField(cubit, state),
                     ..._receiptField(cubit, state),
                     if (widget.row != null) RowDetails(row: widget.row!),
                     DateEditHistory(edits: target.dateEdits),
@@ -326,67 +340,142 @@ class _RowEditSheetState extends State<RowEditSheet> {
     ];
   }
 
-  /// FEATURE_2612_06 D3 · D9 · D21: 「맞는 개수」 and 「메모」 of a row.
-  List<Widget> _countField(RowEditState state, Color muted) {
-    final enabled = widget.target.correctable && !state.busy;
+  /// FEATURE_2612_08 D1 · D2 · D4 · D7: the 「개수」 line — text with [수정],
+  /// or its field with [취소] and 「메모」 under it.
+  List<Widget> _countField(
+    RowEditCubit cubit,
+    RowEditState state,
+    Color muted,
+  ) {
+    final target = widget.target;
+    final corrected =
+        widget.row == null ? null : correctedCountText(widget.row!);
     return [
-      _label(correctQuantityLabel),
-      TextField(
-        controller: _count,
-        enabled: enabled,
-        keyboardType: TextInputType.number,
+      Row(
+        children: [
+          const Text(countLabel, style: TextStyle(fontWeight: FontWeight.w500)),
+          const SizedBox(width: 8),
+          if (!state.countOpen) ...[
+            Text(
+              editCountText(target.quantity, target.correctedQuantity),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            if (target.movementId != null && target.correctable)
+              TextButton(
+                onPressed: state.busy ? null : cubit.openCount,
+                child: const Text(fieldEditLabel),
+              ),
+          ] else ...[
+            Expanded(
+              child: TextField(
+                controller: _count,
+                enabled: !state.busy,
+                keyboardType: TextInputType.number,
+              ),
+            ),
+            TextButton(
+              onPressed: state.busy ? null : () => _cancelCount(cubit),
+              child: const Text(fieldCancelLabel),
+            ),
+          ],
+        ],
       ),
-      if (!widget.target.correctable)
+      if (corrected != null)
+        Text(corrected, style: TextStyle(fontSize: 12, color: muted)),
+      if (target.movementId != null && !target.correctable)
         Text(
           photoReceiptCorrectionMessage,
           style: TextStyle(fontSize: 12, color: muted),
         ),
-      const SizedBox(height: 16),
-      _label(correctionNoteLabel),
-      TextField(controller: _note, enabled: enabled, maxLength: 500),
+      if (state.countOpen) ...[
+        const SizedBox(height: 8),
+        _label(correctionNoteLabel),
+        TextField(controller: _note, enabled: !state.busy, maxLength: 500),
+      ],
       const SizedBox(height: 16),
     ];
   }
 
-  List<Widget> _priceField(RowEditCubit cubit, RowEditState state) => [
+  List<Widget> _priceField(RowEditCubit cubit, RowEditState state) {
+    final target = widget.target;
+    if (!state.priceOpen) {
+      return [
         Row(
           children: [
-            DropdownButton<bool>(
-              value: state.unitMode,
-              items: const [
-                DropdownMenuItem(value: false, child: Text('총액')),
-                DropdownMenuItem(value: true, child: Text('단가')),
-              ],
-              onChanged: state.busy
-                  ? null
-                  : (value) => cubit.setUnitMode(unit: value ?? false),
+            const Text(
+              amountLabel,
+              style: TextStyle(fontWeight: FontWeight.w500),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: TextField(
-                controller: _amount,
-                enabled: !state.busy,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: '금액 (비우면 그대로)'),
+              child: Text(
+                amountLineText(target.amount, target.unitPrices),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
+            if (target.price != null)
+              TextButton(
+                onPressed: state.busy ? null : () => _openPrice(cubit),
+                child: const Text(fieldEditLabel),
+              ),
           ],
         ),
-        if (widget.target.price == RowEditPrice.purchase)
-          Row(
-            children: [
-              Checkbox(
-                value: state.reflect,
-                onChanged: state.busy
-                    ? null
-                    : (value) => cubit.setReflect(value: value ?? true),
-              ),
-              const Text('상품 기준가에 반영'),
-            ],
-          ),
         const SizedBox(height: 16),
       ];
+    }
+    return [
+      Row(
+        children: [
+          const Text(
+            amountLabel,
+            style: TextStyle(fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(width: 8),
+          DropdownButton<bool>(
+            value: state.unitMode,
+            items: const [
+              DropdownMenuItem(value: false, child: Text('총액')),
+              DropdownMenuItem(value: true, child: Text('단가')),
+            ],
+            onChanged: state.busy
+                ? null
+                : (value) => _changeUnitMode(cubit, unit: value ?? false),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _amount,
+              enabled: !state.busy,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: target.amount == null ? '금액 (비우면 그대로)' : null,
+              ),
+            ),
+          ),
+          if (target.amount != null)
+            TextButton(
+              onPressed: state.busy ? null : () => _closePrice(cubit),
+              child: const Text(fieldCancelLabel),
+            ),
+        ],
+      ),
+      if (target.price == RowEditPrice.purchase)
+        Row(
+          children: [
+            Checkbox(
+              value: state.reflect,
+              onChanged: state.busy
+                  ? null
+                  : (value) => cubit.setReflect(value: value ?? true),
+            ),
+            const Text('상품 기준가에 반영'),
+          ],
+        ),
+      const SizedBox(height: 16),
+    ];
+  }
 
   List<Widget> _photoButtons(RowEditCubit cubit, RowEditState state) => [
         Row(
