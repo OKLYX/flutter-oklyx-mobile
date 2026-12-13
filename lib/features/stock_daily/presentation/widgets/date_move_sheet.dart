@@ -38,18 +38,21 @@ class DateMoveResult {
 ///
 /// - Open it inside a `BlocProvider` of a new [DateMoveCubit] opened with
 ///   [date]; it pops a [DateMoveResult] (null = closed or the same day).
-/// - Read only: 「주문번호」 (order outbound) · 「상품」 · 「수량」 · 「단가」 ·
-///   「금액」, then 「새 날짜」 and the row's day corrections.
+/// - Read only: 「주문번호」 (order outbound) · 「상품」 · 「단가」 · 「금액」;
+///   「개수」 is text with [수정] (FEATURE_2612_08 D10), then 「새 날짜」 and
+///   the row's day corrections.
 /// - An undecided row with a share on a receipt with its photo: 「새 날짜」 is
 ///   off with [receiptShareDateMessage] (D13).
 /// - An outgoing row: with a lot → 「○월 ○일 입고로 이동」, plus
 ///   [sourceFixedMessage] when that lot has no value to fix · without a lot →
 ///   [noSourceMessage] (D20), with [입고로 채우기] under it when the row is
 ///   `fillable` (FEATURE_2611_22 D3 ② · D27).
-/// - FEATURE_2612_06: 「맞는 개수」 · 「메모」 under 「새 날짜」 (D3) ·
-///   「고친 입고」 for an old minus adjustment (D12 — picking one turns the
-///   other fields off) · [입고로 채우기] whether or not the row has a lot (D36) ·
-///   the row's [RowDetails] above the day corrections.
+/// - FEATURE_2612_06: [수정] on 「개수」 opens its field with [취소] and
+///   「메모」 under it (D3 · FEATURE_2612_08 D10) · 「고친 입고」 for an old
+///   minus adjustment (D12 — picking one closes the count field and turns the
+///   other fields off, FEATURE_2612_08 D11) · [입고로 채우기] whether or not
+///   the row has a lot (D36) · the row's [RowDetails] above the day
+///   corrections.
 ///
 /// ⚠️ Refusals and failures are shown inside the sheet in red.
 class DateMoveSheet extends StatelessWidget {
@@ -70,10 +73,6 @@ class DateMoveSheet extends StatelessWidget {
     }
     cubit.setMovedOn(DateFormat('yyyy-MM-dd').format(picked));
   }
-
-  static String _amount(double? amount) => amount == null
-      ? '미기입'
-      : '₩${NumberFormat('#,##0', 'ko_KR').format(amount)}';
 
   @override
   Widget build(BuildContext context) =>
@@ -100,7 +99,7 @@ class DateMoveSheet extends StatelessWidget {
           final lotId = row.sourceMovementId;
           final lotDay = row.sourceMovedOn;
           final attaching = state.attachLotId != null;
-          final countOn = row.correctable && !state.busy && !attaching;
+          final corrected = correctedCountText(row);
           return Column(
             children: [
               Padding(
@@ -129,9 +128,60 @@ class DateMoveSheet extends StatelessWidget {
                     if (row.orderNumber != null)
                       Text('주문번호 ${row.orderNumber}'),
                     Text('상품 ${row.productName}'),
-                    Text('수량 ${dailyQuantityText(row)}'),
+                    Row(
+                      children: [
+                        const Text(countLabel),
+                        const SizedBox(width: 8),
+                        if (!state.countOpen) ...[
+                          Text(
+                            editCountText(row.quantity, row.correctedQuantity),
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                          if (row.correctable)
+                            TextButton(
+                              onPressed: state.busy || attaching
+                                  ? null
+                                  : cubit.openCount,
+                              child: const Text(fieldEditLabel),
+                            ),
+                        ] else ...[
+                          Expanded(
+                            child: TextFormField(
+                              initialValue: state.count,
+                              enabled: !state.busy,
+                              keyboardType: TextInputType.number,
+                              onChanged: cubit.setCount,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: state.busy ? null : cubit.closeCount,
+                            child: const Text(fieldCancelLabel),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (corrected != null)
+                      Text(
+                        corrected,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    if (!row.correctable)
+                      Text(
+                        photoReceiptCorrectionMessage,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    if (state.countOpen)
+                      TextFormField(
+                        initialValue: state.note,
+                        enabled: !state.busy,
+                        maxLength: 500,
+                        decoration: const InputDecoration(
+                            labelText: correctionNoteLabel),
+                        onChanged: cubit.setNote,
+                      ),
                     Text('단가 ${unitPriceText(row.unitPrices)}'),
-                    Text('금액 ${_amount(row.amount)}'),
+                    Text('금액 ${formatWonOrUnknown(row.amount)}'),
                     const SizedBox(height: 16),
                     const Text('새 날짜',
                         style: TextStyle(fontWeight: FontWeight.w500)),
@@ -148,29 +198,6 @@ class DateMoveSheet extends StatelessWidget {
                         receiptShareDateMessage,
                         style: TextStyle(fontSize: 12, color: muted),
                       ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      initialValue: state.count,
-                      enabled: countOn,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                          labelText: correctQuantityLabel),
-                      onChanged: cubit.setCount,
-                    ),
-                    if (!row.correctable)
-                      Text(
-                        photoReceiptCorrectionMessage,
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      initialValue: state.note,
-                      enabled: countOn,
-                      maxLength: 500,
-                      decoration: const InputDecoration(
-                          labelText: correctionNoteLabel),
-                      onChanged: cubit.setNote,
-                    ),
                     if (row.attachable) ...[
                       const SizedBox(height: 8),
                       DropdownButtonFormField<int>(
