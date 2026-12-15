@@ -4,7 +4,13 @@ import '../../domain/entities/sync_target.dart';
 abstract class OrderListEvent {}
 
 /// 페이지 진입 시: 판매자 목록 + 전체 주문 로드 (프론트의 초기 useEffect와 동일)
-class LoadOrders extends OrderListEvent {}
+class LoadOrders extends OrderListEvent {
+  /// Status picked when the list arrives. null = none (order history).
+  /// Shipment management passes [OrderStatus.paid] — it has no 「전체」 tab.
+  final OrderStatus? initialStatus;
+
+  LoadOrders({this.initialStatus});
+}
 
 /// 판매자 드롭다운 선택 변경 (null = 전체)
 class SelectSeller extends OrderListEvent {
