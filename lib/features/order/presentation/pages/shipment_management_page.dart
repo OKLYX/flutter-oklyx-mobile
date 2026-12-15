@@ -81,7 +81,9 @@ class ShipmentManagementPage extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider<OrderListBloc>(
-          create: (_) => getIt<OrderListBloc>()..add(LoadOrders()),
+          // No 「전체」 tab here — 결제완료 is picked from the start.
+          create: (_) => getIt<OrderListBloc>()
+            ..add(LoadOrders(initialStatus: OrderStatus.paid)),
         ),
         // 전송 전용 BLoC — 선택 상태는 화면 state 다(D3 과 같은 판단).
         BlocProvider<OrderAcknowledgeBloc>(
@@ -284,7 +286,9 @@ class _ShipmentManagementViewState extends State<_ShipmentManagementView> {
                       AppErrorBox(
                         message: '출고 대상 조회에 실패했습니다.',
                         action: FilledButton(
-                          onPressed: () => context.read<OrderListBloc>().add(LoadOrders()),
+                          onPressed: () => context
+                              .read<OrderListBloc>()
+                              .add(LoadOrders(initialStatus: OrderStatus.paid)),
                           child: const Text('다시 시도'),
                         ),
                       ),
@@ -968,7 +972,6 @@ class _LoadedBody extends StatelessWidget {
             child: OrderStatusFilterBar(
               selectedStatus: s.selectedStatus,
               counts: counts,
-              allCount: countOrders(scoped),
               onSelect: (status) {
                 onClearSelection();
                 // Every 1st-row tap puts the 2nd row back to 'all'
@@ -978,6 +981,7 @@ class _LoadedBody extends StatelessWidget {
               },
               statuses: kShipmentStatuses,
               equalWidth: true,
+              requireSelection: true,
             ),
           ),
           if (s.selectedStatus == OrderStatus.paid) ...[

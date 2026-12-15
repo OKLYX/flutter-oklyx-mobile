@@ -78,6 +78,7 @@ class OrderListBloc extends Bloc<OrderListEvent, OrderListState> {
         orders: orders,
         syncTargets: targets,
         monthsWithData: monthsWithData,
+        selectedStatus: event.initialStatus,
       )),
     );
   }
