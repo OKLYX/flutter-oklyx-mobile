@@ -8,7 +8,9 @@ import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 /// statuses) and shipment management (the two unshipped statuses).
 ///
 /// **Purpose**: the first tab is 「전체」 (= `onSelect(null)`), then one tab per
-/// status; only the picked status stays in the list. Re-tapping the picked
+/// status; only the picked status stays in the list. With
+/// `requireSelection: true` (shipment management) there is no 「전체」 tab —
+/// one status is always picked, so the screen must load with one. Re-tapping the picked
 /// tab does nothing (FEATURE_2611_32 / D7 · D4-14; 🔁 PLAN 2609_15 D9).
 /// Order history = the tab row scrolls sideways and follows the picked tab
 /// into view. Shipment management = `equalWidth: true` (tabs share the width).
@@ -28,13 +30,14 @@ import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 /// )
 ///
 /// // Shipment management — the two unshipped statuses
+/// // (bloc loaded with `LoadOrders(initialStatus: OrderStatus.paid)`)
 /// OrderStatusFilterBar(
 ///   selectedStatus: s.selectedStatus,
 ///   counts: counts,
-///   allCount: countOrders(scoped),
 ///   onSelect: (status) => bloc.add(SelectStatus(status: status)),
 ///   statuses: kShipmentStatuses,
 ///   equalWidth: true,
+///   requireSelection: true,
 /// )
 /// ```
 ///
@@ -48,7 +51,7 @@ class OrderStatusFilterBar extends StatefulWidget {
   final OrderStatus? selectedStatus;
   final Map<OrderStatus, int> counts;
 
-  /// Count of the 「전체」 tab.
+  /// Count of the 「전체」 tab. Unused with [requireSelection].
   final int allCount;
   final void Function(OrderStatus? status) onSelect;
 
@@ -58,14 +61,18 @@ class OrderStatusFilterBar extends StatefulWidget {
   /// true = the tabs share the width equally (shipment management).
   final bool equalWidth;
 
+  /// true = no 「전체」 tab; one status is always picked (shipment management).
+  final bool requireSelection;
+
   const OrderStatusFilterBar({
     super.key,
     required this.selectedStatus,
     required this.counts,
-    required this.allCount,
     required this.onSelect,
+    this.allCount = 0,
     this.statuses = kOrderStatuses,
     this.equalWidth = false,
+    this.requireSelection = false,
   });
 
   @override
@@ -128,7 +135,7 @@ class _OrderStatusFilterBarState extends State<OrderStatusFilterBar> {
   @override
   Widget build(BuildContext context) {
     final tabs = <(OrderStatus?, String, int)>[
-      (null, '전체', widget.allCount),
+      if (!widget.requireSelection) (null, '전체', widget.allCount),
       for (final status in widget.statuses)
         (
           status,
