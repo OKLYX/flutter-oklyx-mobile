@@ -19,6 +19,7 @@ class Routes {
   static const String stockPackingOrderDetail = 'stockPackingOrderDetail';
   static const String settlementPayouts = 'settlementPayouts';
   static const String settlementPayoutDetail = 'settlementPayoutDetail';
+  static const String sellerDebts = 'sellerDebts';
   static const String salesSummary = 'salesSummary';
   static const String salesByChannel = 'salesByChannel';
   static const String salesByProduct = 'salesByProduct';
@@ -98,6 +99,7 @@ class Routes {
   // FEATURE_2611_07 D19 · D30: shared order detail from a 「오늘 완료」 row.
   static const String stockPackingOrderDetailPath = '/stock/packing/order-detail';
   static const String settlementPayoutsPath = '/settlement/payouts';
+  static const String sellerDebtsPath = '/settlement/seller-debts';
   static const String shippingCostsPath = '/settlement/shipping-costs';
   static const String shippingCostUnknownsPath =
       '/settlement/shipping-costs/unknown-amounts';
