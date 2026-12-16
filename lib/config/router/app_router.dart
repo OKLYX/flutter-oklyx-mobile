@@ -19,6 +19,8 @@ import 'package:flutter_oklyn_mobile/features/settlement/presentation/pages/payo
 import 'package:flutter_oklyn_mobile/features/settlement/presentation/pages/payout_list_page.dart';
 import '../../features/shipping_cost/presentation/pages/'
     'shipping_cost_page.dart';
+import 'package:flutter_oklyn_mobile/features/seller_debt/presentation/'
+    'pages/seller_debt_page.dart';
 import '../../features/shipping_cost/presentation/pages/'
     'shipping_cost_unknown_page.dart';
 import '../../features/shipping_cost/domain/entities/shipping_cost.dart';
@@ -322,6 +324,13 @@ class AppRouter {
           ],
         ),
       ],
+    ),
+    GoRoute(
+      name: Routes.sellerDebts,
+      path: Routes.sellerDebtsPath,
+      pageBuilder: (context, state) => const NoTransitionPage(
+        child: SellerDebtPage(),
+      ),
     ),
     GoRoute(
       name: Routes.settlementPayouts,

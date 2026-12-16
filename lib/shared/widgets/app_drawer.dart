@@ -12,6 +12,8 @@ import 'package:flutter_oklyn_mobile/features/purchase_list/presentation/bloc/pu
 import 'package:flutter_oklyn_mobile/features/purchase_list/presentation/bloc/purchase_setting_event.dart';
 import 'package:flutter_oklyn_mobile/features/purchase_list/presentation/bloc/purchase_setting_state.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/alert_badge.dart';
+import 'package:flutter_oklyn_mobile/features/seller_debt/presentation/'
+    'widgets/seller_debt_drawer_item.dart';
 
 /// 전 페이지 공통 Drawer.
 ///
@@ -349,6 +351,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   },
                 ),
               ),
+              const SellerDebtDrawerItem(),
             ],
           ),
           ExpansionTile(

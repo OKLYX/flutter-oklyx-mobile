@@ -203,6 +203,10 @@ import '../../features/seller_debt/'
     'presentation/bloc/shipping_payer_cubit.dart';
 import '../../features/seller_debt/'
     'presentation/bloc/shipping_vat_cubit.dart';
+import '../../features/seller_debt/'
+    'presentation/bloc/seller_debt_cubit.dart';
+import '../../features/seller_debt/'
+    'presentation/bloc/seller_debt_menu_cubit.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/datasources/settlement_remote_datasource.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/repositories/settlement_repository_impl.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/domain/repositories/settlement_repository.dart';
@@ -1567,6 +1571,12 @@ void _registerSellerDebtServices() {
       useCase: getIt<SellerDebtUseCase>(),
       getSellersUseCase: getIt<GetSellersUseCase>(),
     ),
+  );
+  getIt.registerFactory<SellerDebtCubit>(
+    () => SellerDebtCubit(useCase: getIt<SellerDebtUseCase>()),
+  );
+  getIt.registerFactory<SellerDebtMenuCubit>(
+    () => SellerDebtMenuCubit(getSellersUseCase: getIt<GetSellersUseCase>()),
   );
 }
 
