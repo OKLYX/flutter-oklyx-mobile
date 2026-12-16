@@ -11,6 +11,7 @@ abstract class CarrierRateRepository {
     double cost,
     String effectiveDate,
     bool isDefault,
+    bool wholeMonth,
   );
   Future<Either<Failure, CarrierRate>> updateCarrierRate(
     int id,
@@ -19,6 +20,7 @@ abstract class CarrierRateRepository {
     double cost,
     String effectiveDate,
     bool isDefault,
+    bool wholeMonth,
   );
   Future<Either<Failure, void>> deleteCarrierRate(int id);
 }

@@ -27,6 +27,12 @@ class IsDefaultChanged extends CarrierRateCreateEvent {
   IsDefaultChanged(this.isDefault);
 }
 
+class WholeMonthChanged extends CarrierRateCreateEvent {
+  final bool wholeMonth;
+  // ignore: avoid_positional_boolean_parameters
+  WholeMonthChanged(this.wholeMonth);
+}
+
 class CreateCarrierRateSubmitted extends CarrierRateCreateEvent {}
 
 class ResetCreateForm extends CarrierRateCreateEvent {}

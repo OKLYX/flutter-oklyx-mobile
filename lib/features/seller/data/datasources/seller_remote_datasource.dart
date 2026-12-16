@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_oklyn_mobile/core/error/exceptions.dart';
 import '../models/seller_model.dart';
 
 abstract class SellerRemoteDataSource {
@@ -76,7 +77,16 @@ class SellerRemoteDataSourceImpl implements SellerRemoteDataSource {
   @override
   Future<void> deleteSeller(int id) async {
     try {
-      await dio.delete('/api/admin/seller/$id');
+      final response = await dio.delete<dynamic>('/api/admin/seller/$id');
+      final code = response.statusCode ?? 0;
+      if (code < 200 || code >= 300) {
+        // DioClient lets every status below 500 through.
+        final body = response.data;
+        final message = body is Map && body['message'] is String
+            ? body['message'] as String
+            : '판매자를 삭제하지 못했습니다.';
+        throw ServerException(message, statusCode: response.statusCode);
+      }
     } catch (e) {
       rethrow;
     }

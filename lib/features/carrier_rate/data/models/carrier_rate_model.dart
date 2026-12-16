@@ -9,6 +9,7 @@ class CarrierRateModel extends CarrierRate {
     required double cost,
     required String effectiveDate,
     required bool isDefault,
+    required bool wholeMonth,
   }) : super(
     id: id,
     carrierId: carrierId,
@@ -17,6 +18,7 @@ class CarrierRateModel extends CarrierRate {
     cost: cost,
     effectiveDate: effectiveDate,
     isDefault: isDefault,
+    wholeMonth: wholeMonth,
   );
 
   factory CarrierRateModel.fromJson(Map<String, dynamic> json) {
@@ -28,6 +30,7 @@ class CarrierRateModel extends CarrierRate {
       cost: (json['cost'] as num).toDouble(),
       effectiveDate: json['effectiveDate'] as String,
       isDefault: json['isDefault'] as bool,
+      wholeMonth: json['wholeMonth'] as bool? ?? false,
     );
   }
 
@@ -40,6 +43,7 @@ class CarrierRateModel extends CarrierRate {
       'cost': cost,
       'effectiveDate': effectiveDate,
       'isDefault': isDefault,
+      'wholeMonth': wholeMonth,
     };
   }
 }

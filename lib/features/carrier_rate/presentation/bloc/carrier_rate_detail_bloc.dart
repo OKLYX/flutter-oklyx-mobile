@@ -33,6 +33,7 @@ class CarrierRateDetailBloc
     on<CostDetailChanged>(_onCostChanged);
     on<EffectiveDateDetailChanged>(_onDateChanged);
     on<IsDefaultDetailChanged>(_onIsDefaultChanged);
+    on<WholeMonthDetailChanged>(_onWholeMonthChanged);
     on<UpdateCarrierRateSubmitted>(_onSubmitted);
     on<ConfirmDeleteCarrierRate>(_onConfirmDelete);
   }
@@ -52,6 +53,7 @@ class CarrierRateDetailBloc
         cost: CostForm.dirty(value: carrierRate.cost),
         effectiveDate: EffectiveDateForm.dirty(value: carrierRate.effectiveDate),
         isDefault: carrierRate.isDefault,
+        wholeMonth: carrierRate.wholeMonth,
       )),
     );
   }
@@ -118,6 +120,14 @@ class CarrierRateDetailBloc
     }
   }
 
+  void _onWholeMonthChanged(WholeMonthDetailChanged event, Emitter emit) {
+    if (state is CarrierRateDetailLoaded) {
+      emit((state as CarrierRateDetailLoaded).copyWith(
+        wholeMonth: event.wholeMonth,
+      ));
+    }
+  }
+
   Future<void> _onSubmitted(UpdateCarrierRateSubmitted event, Emitter emit) async {
     if (state is! CarrierRateDetailLoaded) return;
 
@@ -133,6 +143,7 @@ class CarrierRateDetailBloc
       cost: curState.cost.value,
       effectiveDate: curState.effectiveDate.value,
       isDefault: curState.isDefault,
+      wholeMonth: curState.wholeMonth,
     ));
 
     result.fold(

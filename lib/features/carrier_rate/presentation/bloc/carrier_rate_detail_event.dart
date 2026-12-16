@@ -32,6 +32,12 @@ class IsDefaultDetailChanged extends CarrierRateDetailEvent {
   IsDefaultDetailChanged(this.isDefault);
 }
 
+class WholeMonthDetailChanged extends CarrierRateDetailEvent {
+  final bool wholeMonth;
+  // ignore: avoid_positional_boolean_parameters
+  WholeMonthDetailChanged(this.wholeMonth);
+}
+
 class UpdateCarrierRateSubmitted extends CarrierRateDetailEvent {
   final int id;
   UpdateCarrierRateSubmitted(this.id);

@@ -56,6 +56,7 @@ class CarrierRateCreateInitial extends CarrierRateCreateState {
   final CostForm cost;
   final EffectiveDateForm effectiveDate;
   final bool isDefault;
+  final bool wholeMonth;
   final bool isSubmitting;
   final String? error;
 
@@ -67,6 +68,7 @@ class CarrierRateCreateInitial extends CarrierRateCreateState {
     this.cost = const CostForm.pure(),
     this.effectiveDate = const EffectiveDateForm.pure(),
     this.isDefault = false,
+    this.wholeMonth = false,
     this.isSubmitting = false,
     this.error,
   });
@@ -82,6 +84,7 @@ class CarrierRateCreateInitial extends CarrierRateCreateState {
     CostForm? cost,
     EffectiveDateForm? effectiveDate,
     bool? isDefault,
+    bool? wholeMonth,
     bool? isSubmitting,
     String? error,
   }) =>
@@ -93,6 +96,7 @@ class CarrierRateCreateInitial extends CarrierRateCreateState {
         cost: cost ?? this.cost,
         effectiveDate: effectiveDate ?? this.effectiveDate,
         isDefault: isDefault ?? this.isDefault,
+        wholeMonth: wholeMonth ?? this.wholeMonth,
         isSubmitting: isSubmitting ?? this.isSubmitting,
         error: error,
       );

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:flutter_oklyn_mobile/core/error/exceptions.dart';
 import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import '../../domain/entities/seller.dart';
 import '../../domain/repositories/seller_repository.dart';
@@ -94,6 +95,8 @@ class SellerRepositoryImpl implements SellerRepository {
     try {
       await remoteDataSource.deleteSeller(id);
       return const Right(null);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message, statusCode: e.statusCode));
     } on DioException catch (e) {
       if (e.type == DioExceptionType.connectionTimeout) {
         return Left(ServerFailure('서버 연결 실패'));

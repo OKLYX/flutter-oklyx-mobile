@@ -6,6 +6,7 @@ class CarrierRate {
   final double cost;
   final String effectiveDate;
   final bool isDefault;
+  final bool wholeMonth;
 
   CarrierRate({
     required this.id,
@@ -15,6 +16,7 @@ class CarrierRate {
     required this.cost,
     required this.effectiveDate,
     required this.isDefault,
+    required this.wholeMonth,
   });
 
   CarrierRate copyWith({
@@ -25,6 +27,7 @@ class CarrierRate {
     double? cost,
     String? effectiveDate,
     bool? isDefault,
+    bool? wholeMonth,
   }) {
     return CarrierRate(
       id: id ?? this.id,
@@ -34,6 +37,7 @@ class CarrierRate {
       cost: cost ?? this.cost,
       effectiveDate: effectiveDate ?? this.effectiveDate,
       isDefault: isDefault ?? this.isDefault,
+      wholeMonth: wholeMonth ?? this.wholeMonth,
     );
   }
 
