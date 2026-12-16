@@ -15,6 +15,8 @@ import '../../../sales/presentation/widgets/sales_period_filter.dart';
 import '../../../settlement/presentation/utils/settlement_format.dart';
 import '../../domain/entities/shipping_cost.dart';
 import '../bloc/shipping_cost_cubit.dart';
+import '../../../seller_debt/presentation/widgets/'
+    'shipping_cost_rule_note.dart';
 
 /// 「정산관리」 > 「택배비 내역」 (FEATURE_2611_35 / D8 · D20 · D23 · D25) —
 /// the mobile twin of the web shipping cost screen.
@@ -82,13 +84,7 @@ class _ShippingCostView extends StatelessWidget {
                       : const [],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '택배사에 낼 금액은 포장 완료한 송장만 셉니다 '
-                  '(등록 단가 × 1.1, 원 단위 반올림).',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
+                const ShippingCostRuleNote(),
                 const SizedBox(height: 12),
                 ..._body(context, state),
               ],
@@ -254,7 +250,7 @@ class _CountsCard extends StatelessWidget {
             Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text('송장 건수 ${formatParcelCount(counts.packedCount)}건'),
-            Text('택배사에 낼 금액(부가세 포함) '
+            Text('택배사에 낼 금액 '
                 '${formatMoney(counts.amount)}원'),
             if (counts.unknownAmountCount > 0 && onUnknownTap != null)
               InkWell(

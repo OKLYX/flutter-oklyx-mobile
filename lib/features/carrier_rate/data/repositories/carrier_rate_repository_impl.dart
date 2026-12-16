@@ -53,6 +53,7 @@ class CarrierRateRepositoryImpl implements CarrierRateRepository {
     double cost,
     String effectiveDate,
     bool isDefault,
+    bool wholeMonth,
   ) async {
     try {
       final params = CreateCarrierRateParams(
@@ -61,6 +62,7 @@ class CarrierRateRepositoryImpl implements CarrierRateRepository {
         cost: cost,
         effectiveDate: effectiveDate,
         isDefault: isDefault,
+        wholeMonth: wholeMonth,
       );
       final model = await remoteDataSource.createCarrierRate(params);
       return Right(model);
@@ -84,6 +86,7 @@ class CarrierRateRepositoryImpl implements CarrierRateRepository {
     double cost,
     String effectiveDate,
     bool isDefault,
+    bool wholeMonth,
   ) async {
     try {
       final params = UpdateCarrierRateParams(
@@ -93,6 +96,7 @@ class CarrierRateRepositoryImpl implements CarrierRateRepository {
         cost: cost,
         effectiveDate: effectiveDate,
         isDefault: isDefault,
+        wholeMonth: wholeMonth,
       );
       final model = await remoteDataSource.updateCarrierRate(id, params);
       return Right(model);

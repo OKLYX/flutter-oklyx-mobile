@@ -14,6 +14,10 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_card.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_page_body.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_search_field.dart';
+import 'package:flutter_oklyn_mobile/features/seller_debt/presentation/'
+    'bloc/shipping_vat_cubit.dart';
+import 'package:flutter_oklyn_mobile/features/seller_debt/presentation/'
+    'widgets/shipping_vat_switch.dart';
 
 class PackageSearchPage extends StatefulWidget {
   const PackageSearchPage({super.key});
@@ -67,6 +71,9 @@ class _PackageSearchPageState extends State<PackageSearchPage> {
       showAppBarDrawerButton: false,
       body: AppPageBody.slivers(
         slivers: [
+          const SliverToBoxAdapter(
+            child: ShippingVatSwitch(field: ShippingVatField.boxVat),
+          ),
           SliverToBoxAdapter(
             child: AppCard(
               child: Row(

@@ -17,6 +17,8 @@ class CarrierRateListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final costFormatter = NumberFormat('###,##0', 'ko_KR');
+    final dateText = carrierRate.effectiveDate +
+        (carrierRate.wholeMonth ? ' · 그 달 전체' : '');
     return AppCard.row(
       onTap: onTap,
           child: Column(
@@ -47,7 +49,7 @@ class CarrierRateListItem extends StatelessWidget {
               const SizedBox(height: 4),
               Text('유형: ${carrierRate.type}'),
               const SizedBox(height: 4),
-              Text('가격 적용: ${carrierRate.effectiveDate}'),
+              Text('가격 적용: $dateText'),
             ],
           ),
     );

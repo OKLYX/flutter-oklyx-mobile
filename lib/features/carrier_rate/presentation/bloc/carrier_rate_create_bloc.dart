@@ -19,6 +19,7 @@ class CarrierRateCreateBloc
     on<CostChanged>(_onCostChanged);
     on<EffectiveDateChanged>(_onEffectiveDateChanged);
     on<IsDefaultChanged>(_onIsDefaultChanged);
+    on<WholeMonthChanged>(_onWholeMonthChanged);
     on<CreateCarrierRateSubmitted>(_onSubmitted);
     on<ResetCreateForm>(_onResetForm);
   }
@@ -72,6 +73,12 @@ class CarrierRateCreateBloc
     ));
   }
 
+  void _onWholeMonthChanged(WholeMonthChanged event, Emitter emit) {
+    emit((state as CarrierRateCreateInitial).copyWith(
+      wholeMonth: event.wholeMonth,
+    ));
+  }
+
   void _onResetForm(ResetCreateForm event, Emitter emit) {
     print('[CreateCarrierRateBloc] Resetting form');
     emit(CarrierRateCreateInitial());
@@ -95,6 +102,7 @@ class CarrierRateCreateBloc
       cost: state.cost.value,
       effectiveDate: state.effectiveDate.value,
       isDefault: state.isDefault,
+      wholeMonth: state.wholeMonth,
     ));
 
     print('[CreateCarrierRateBloc] API Result: $result');

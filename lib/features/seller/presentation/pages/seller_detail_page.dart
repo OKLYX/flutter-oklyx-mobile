@@ -14,6 +14,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_confirm_dialog.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_page_body.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
+import 'package:flutter_oklyn_mobile/features/seller_debt/presentation/'
+    'widgets/shipping_payer_section.dart';
 
 class SellerDetailPage extends StatefulWidget {
   final int sellerId;
@@ -153,6 +155,8 @@ class _SellerDetailPageState extends State<SellerDetailPage> {
                     const SizedBox(height: 12),
                     if (!_isEditing) ...[
                       _DetailsCard(seller: seller),
+                      const SizedBox(height: 12),
+                      ShippingPayerSection(sellerId: seller.id),
                       const SizedBox(height: 12),
                       _ActionCard(
                         onEditPressed: () => setState(() => _isEditing = true),

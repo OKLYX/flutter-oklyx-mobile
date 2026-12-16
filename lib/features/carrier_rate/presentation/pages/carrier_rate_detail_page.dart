@@ -94,6 +94,7 @@ class _CarrierRateDetailPageState extends State<CarrierRateDetailPage> {
                 cost: state.cost.value,
                 effectiveDate: state.effectiveDate.value,
                 isDefault: state.isDefault,
+                wholeMonth: state.wholeMonth,
               );
               return _CarrierRateDetailsView(
                 carrierRate: carrierRate,
@@ -245,6 +246,8 @@ class _CarrierRateDetailsViewState extends State<_CarrierRateDetailsView> {
     final fmt = NumberFormat('###,##0', 'ko_KR');
 
     if (!widget.isEditing) {
+      final dateText = widget.carrierRate.effectiveDate +
+          (widget.carrierRate.wholeMonth ? ' · 그 달 전체' : '');
       return AppPageBody.scroll(
         child: Column(
             children: [
@@ -286,7 +289,7 @@ class _CarrierRateDetailsViewState extends State<_CarrierRateDetailsView> {
               AppDetailField('배송사', widget.carrierRate.carrier),
               AppDetailField('타입', widget.carrierRate.type),
               AppDetailField('비용', '${fmt.format(widget.carrierRate.cost.toInt())}원'),
-              AppDetailField('가격 적용', widget.carrierRate.effectiveDate),
+              AppDetailField('가격 적용', dateText),
               AppDetailField(
                 '기본값',
                 widget.carrierRate.isDefault ? '예' : '아니오',
@@ -322,6 +325,13 @@ class _CarrierRateDetailsViewState extends State<_CarrierRateDetailsView> {
                   .add(EffectiveDateDetailChanged(v)),
             ),
             const SizedBox(height: 16),
+            CheckboxListTile(
+              title: const Text('그 달 전체에 적용'),
+              value: widget.carrierRate.wholeMonth,
+              onChanged: (v) => context.read<CarrierRateDetailBloc>().add(
+                    WholeMonthDetailChanged(v ?? false),
+                  ),
+            ),
             CheckboxListTile(
               title: const Text('기본값으로 설정'),
               value: widget.carrierRate.isDefault,

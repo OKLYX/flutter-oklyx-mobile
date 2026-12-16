@@ -10,6 +10,7 @@ class UpdateCarrierRateParams {
   final double cost;
   final String effectiveDate;
   final bool isDefault;
+  final bool wholeMonth;
 
   UpdateCarrierRateParams({
     required this.id,
@@ -18,6 +19,7 @@ class UpdateCarrierRateParams {
     required this.cost,
     required this.effectiveDate,
     required this.isDefault,
+    required this.wholeMonth,
   });
 }
 
@@ -34,6 +36,7 @@ class UpdateCarrierRateUseCase {
       params.cost,
       params.effectiveDate,
       params.isDefault,
+      params.wholeMonth,
     );
   }
 }
