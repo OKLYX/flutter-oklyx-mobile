@@ -191,6 +191,22 @@ import '../../features/shipping_cost/'
     'presentation/bloc/shipping_cost_cubit.dart';
 import '../../features/shipping_cost/'
     'presentation/bloc/shipping_cost_unknown_cubit.dart';
+import '../../features/seller_debt/'
+    'data/datasources/seller_debt_remote_datasource.dart';
+import '../../features/seller_debt/'
+    'data/repositories/seller_debt_repository_impl.dart';
+import '../../features/seller_debt/'
+    'domain/repositories/seller_debt_repository.dart';
+import '../../features/seller_debt/'
+    'domain/usecases/seller_debt_usecase.dart';
+import '../../features/seller_debt/'
+    'presentation/bloc/shipping_payer_cubit.dart';
+import '../../features/seller_debt/'
+    'presentation/bloc/shipping_vat_cubit.dart';
+import '../../features/seller_debt/'
+    'presentation/bloc/seller_debt_cubit.dart';
+import '../../features/seller_debt/'
+    'presentation/bloc/seller_debt_menu_cubit.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/datasources/settlement_remote_datasource.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/data/repositories/settlement_repository_impl.dart';
 import 'package:flutter_oklyn_mobile/features/settlement/domain/repositories/settlement_repository.dart';
@@ -310,6 +326,7 @@ void setupServiceLocator() {
   _registerPackingServices();
   _registerSettlementServices();
   _registerSalesServices();
+  _registerSellerDebtServices();
   _registerDashboardServices();
   _registerMasterProductServices();
   _registerErrorHandling();
@@ -1528,6 +1545,38 @@ void _registerSalesServices() {
       useCase: getIt<ShippingCostUseCase>(),
       orderUseCase: getIt<OrderUseCase>(),
     ),
+  );
+}
+
+/// VAT switches · 「배송비 대납」 · seller debt calls (FEATURE_2612_10).
+/// Sellers of the payer pick list come from [GetSellersUseCase].
+void _registerSellerDebtServices() {
+  getIt.registerSingleton<SellerDebtRemoteDataSource>(
+    SellerDebtRemoteDataSource(dio: getIt<DioClient>().dio),
+  );
+  getIt.registerSingleton<SellerDebtRepository>(
+    SellerDebtRepositoryImpl(
+      remoteDataSource: getIt<SellerDebtRemoteDataSource>(),
+    ),
+  );
+  getIt.registerSingleton<SellerDebtUseCase>(
+    SellerDebtUseCase(repository: getIt<SellerDebtRepository>()),
+  );
+  // Factories — every widget gets a fresh state.
+  getIt.registerFactory<ShippingVatCubit>(
+    () => ShippingVatCubit(useCase: getIt<SellerDebtUseCase>()),
+  );
+  getIt.registerFactory<ShippingPayerCubit>(
+    () => ShippingPayerCubit(
+      useCase: getIt<SellerDebtUseCase>(),
+      getSellersUseCase: getIt<GetSellersUseCase>(),
+    ),
+  );
+  getIt.registerFactory<SellerDebtCubit>(
+    () => SellerDebtCubit(useCase: getIt<SellerDebtUseCase>()),
+  );
+  getIt.registerFactory<SellerDebtMenuCubit>(
+    () => SellerDebtMenuCubit(getSellersUseCase: getIt<GetSellersUseCase>()),
   );
 }
 

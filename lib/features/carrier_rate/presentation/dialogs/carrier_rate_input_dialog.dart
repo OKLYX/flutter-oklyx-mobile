@@ -215,6 +215,28 @@ class _CarrierRateInputDialogState extends State<CarrierRateInputDialog> {
                 _buildDateField(context),
                 const SizedBox(height: 12),
 
+                // WholeMonth Checkbox
+                BlocBuilder<CarrierRateCreateBloc, CarrierRateCreateState>(
+                  builder: (context, state) {
+                    if (state is CarrierRateCreateInitial) {
+                      return CheckboxListTile(
+                        title: const Text('그 달 전체에 적용'),
+                        value: state.wholeMonth,
+                        onChanged: (value) {
+                          if (value != null) {
+                            context.read<CarrierRateCreateBloc>().add(
+                                  WholeMonthChanged(value),
+                                );
+                          }
+                        },
+                        contentPadding: EdgeInsets.zero,
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+                const SizedBox(height: 12),
+
                 // IsDefault Checkbox
                 BlocBuilder<CarrierRateCreateBloc, CarrierRateCreateState>(
                   builder: (context, state) {
