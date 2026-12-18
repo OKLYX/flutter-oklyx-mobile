@@ -7,6 +7,7 @@ import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
 import 'package:flutter_oklyn_mobile/features/alert/presentation/bloc/alert_summary_bloc.dart';
 import 'package:flutter_oklyn_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:flutter_oklyn_mobile/features/auth/presentation/bloc/auth_state.dart';
+import 'features/master_product/presentation/widgets/sale_pause_listener.dart';
 import 'package:flutter_oklyn_mobile/features/purchase_list/presentation/bloc/purchase_setting_bloc.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_theme.dart';
 
@@ -45,7 +46,7 @@ class MyApp extends StatelessWidget {
         listenWhen: (previous, current) =>
             previous is AuthAuthenticated && current is AuthUnauthenticated,
         listener: (context, state) => AppRouter.router.go(Routes.loginPath),
-        child: child ?? const SizedBox.shrink(),
+        child: SalePauseListener(child: child ?? const SizedBox.shrink()),
       ),
     ),
   );

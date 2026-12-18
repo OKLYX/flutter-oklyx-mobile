@@ -116,6 +116,9 @@ import 'routes.dart';
 class AppRouter {
   static final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+  /// FEATURE_2612_13 / D66: app-wide dialogs (「다시 팔기」) open on it.
+  static GlobalKey<NavigatorState> get rootNavigatorKey => _rootNavigatorKey;
+
   static GoRouter get router => _goRouter;
 
   static final GoRouter _goRouter = GoRouter(

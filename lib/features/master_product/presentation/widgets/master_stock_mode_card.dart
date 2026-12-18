@@ -1,35 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:fpdart/fpdart.dart' show Either;
 
-import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
-import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import '../../domain/entities/master_product.dart';
-import '../../domain/usecases/master_product_usecase.dart';
 import '../logic/master_stock_format.dart';
-import '../utils/failure_text.dart';
-import 'unit_stock_sheet.dart';
+import 'actual_stock_on_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
-import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_confirm_dialog.dart';
-import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 
-// Button keys (which one shows the busy label).
-const String _keyUnits = 'units';
-const String _keyToActual = 'to-actual';
-const String _keyToAlways = 'to-always';
-
-/// Stock mode card of the master detail option block (FEATURE_2612_03 /
-/// D24 · D38 · D44 · D47 ②) — web twin `MasterStockPanel`.
+/// Actual stock card of the master detail option block (FEATURE_2612_13 /
+/// D79 ① · D35 · D39 · D28) — web twin `MasterStockPanel`.
 ///
+/// **Purpose**: shows each component's stock mode (「실제 재고 · 판매자 통합」 ·
+/// 「실제 재고 · 판매자별」 · 「상시 입고」), its actual stock and shortage,
+/// and turns checked products on.
 /// **File**: lib/features/master_product/presentation/widgets/
 ///   master_stock_mode_card.dart
 ///
-/// Shows the mode, the component lines (unit stock for actual, shortage
-/// only for always-stocked) and the mode buttons. Success = result dialog,
-/// then [onChanged] (the page reloads the master).
+/// **Usage**:
+/// ```dart
+/// MasterStockModeCard(master: master, onChanged: _load)
+/// ```
 ///
-/// ⚠️ Shortage text comes from `shortageLabel` only (R23).
-/// ❌ Do not compute the sold-out state here — `soldOutStateOf` only.
+/// Success = result dialog, then [onChanged] (the page reloads the master).
+///
+/// ⚠️ An actual product has no checkbox and no number input — fixed through
+///    the stock ledger, turned off on the product screen (D35 · D39).
+/// ❌ Do not add a master-level stock mode switch (D35).
 class MasterStockModeCard extends StatefulWidget {
   final MasterProduct master;
   final Future<void> Function() onChanged;
@@ -45,43 +40,48 @@ class MasterStockModeCard extends StatefulWidget {
 }
 
 class _MasterStockModeCardState extends State<MasterStockModeCard> {
-  final MasterProductUseCase _useCase = getIt<MasterProductUseCase>();
+  Set<int> _checked = {};
 
-  bool _busy = false;
-  String? _pressed;
-  String _error = '';
+  @override
+  void initState() {
+    super.initState();
+    _checked = _initialChecks(widget.master);
+  }
 
-  Future<void> _run(
-    String key,
-    Future<Either<Failure, MasterStockResult>> Function() call,
-  ) async {
-    setState(() {
-      _busy = true;
-      _pressed = key;
-      _error = '';
-    });
-    final res = await call();
-    if (!mounted) {
+  @override
+  void didUpdateWidget(covariant MasterStockModeCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.master.id != widget.master.id) {
+      _checked = _initialChecks(widget.master);
+    }
+  }
+
+  /// D28: an always-stocked master starts with every off product checked;
+  /// an actual master starts with none.
+  static Set<int> _initialChecks(MasterProduct master) =>
+      master.stockMode == MasterStockMode.alwaysStocked
+          ? {
+              for (final c in master.components)
+                if (!c.actualStock) c.productId,
+            }
+          : <int>{};
+
+  Future<void> _handleTurnOn() async {
+    final results = await showActualStockOnSheet(
+      context,
+      productIds: [
+        for (final c in widget.master.components)
+          if (!c.actualStock && _checked.contains(c.productId)) c.productId,
+      ],
+      currentMasterId: widget.master.id,
+    );
+    if (results == null || !mounted) {
       return;
     }
-    final failure = res.fold((f) => f, (_) => null);
-    if (failure != null) {
-      setState(() {
-        _error = failureText(failure, '저장에 실패했습니다.');
-        _busy = false;
-        _pressed = null;
-      });
-      return;
-    }
-    final result = res.toNullable()!;
-    setState(() {
-      _busy = false;
-      _pressed = null;
-    });
     await showAppConfirmDialog(
       context,
       title: '처리 결과',
-      message: masterStockResultLines([result]).join('\n'),
+      message: masterStockResultLines(results).join('\n'),
       showCancel: false,
     );
     if (!mounted) {
@@ -90,114 +90,56 @@ class _MasterStockModeCardState extends State<MasterStockModeCard> {
     await widget.onChanged();
   }
 
-  Future<void> _handleUnits() async {
-    final master = widget.master;
-    final units = await showUnitStockSheet(
-      context,
-      masterId: master.id,
-      submitLabel: '저장',
-    );
-    if (units == null || !mounted) {
-      return;
-    }
-    await _run(
-      _keyUnits,
-      () => _useCase.saveUnitStocks(master.id, units, release: false),
-    );
-  }
-
-  Future<void> _handleToActual() async {
-    final master = widget.master;
-    if (soldOutStateOf(master.options) == MasterSoldOutState.soldOut) {
-      final ok = await showAppConfirmDialog(
-        context,
-        title: '재고 관리 방식',
-        message: '품절 중인 마스터라 낱개 재고를 0 으로 두고 실제 재고 모드로 바꿉니다.',
-        confirmText: '실제 재고 모드로 바꾸기',
-      );
-      if (!ok || !mounted) {
-        return;
-      }
-      await _run(
-        _keyToActual,
-        () => _useCase.changeStockMode(master.id, MasterStockMode.actual),
-      );
-      return;
-    }
-    final units = await showUnitStockSheet(
-      context,
-      masterId: master.id,
-      submitLabel: '실제 재고 모드로 바꾸기',
-    );
-    if (units == null || !mounted) {
-      return;
-    }
-    await _run(
-      _keyToActual,
-      () => _useCase.changeStockMode(
-        master.id,
-        MasterStockMode.actual,
-        units: units,
+  Widget _line(MasterComponent c) {
+    final shortage = shortageLabel(c.shortUnits);
+    final stock = componentStockText(c);
+    final text = Text.rich(
+      TextSpan(
+        text: c.productName,
+        children: [
+          TextSpan(text: ' · ${componentStockModeLabel(c)}'),
+          if (stock != null) TextSpan(text: ' · $stock'),
+          if (shortage != null)
+            TextSpan(
+              text: ' · $shortage',
+              style: const TextStyle(color: AppColors.cancelBadgeForeground),
+            ),
+        ],
       ),
+      style: const TextStyle(fontSize: 14),
     );
-  }
-
-  Future<void> _handleToAlways() async {
-    final master = widget.master;
-    final ok = await showAppConfirmDialog(
-      context,
-      title: '재고 관리 방식',
-      message: '상시 입고 모드로 바꾸면 품절이 아닌 옵션은 '
-          '9999개로 바로 마켓에 나갑니다.',
-      confirmText: '상시 입고 모드로 바꾸기',
-    );
-    if (!ok || !mounted) {
-      return;
-    }
-    await _run(
-      _keyToAlways,
-      () => _useCase.changeStockMode(master.id, MasterStockMode.alwaysStocked),
-    );
-  }
-
-  Widget _button(String key, String label, VoidCallback onPressed) =>
-      OutlinedButton(
-        onPressed: _busy ? null : onPressed,
-        style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-        child: _pressed == key
-            ? const AppBusyLabel('처리 중...')
-            : Text(label),
+    if (c.actualStock) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: text,
       );
+    }
+    return Row(
+      children: [
+        Checkbox(
+          value: _checked.contains(c.productId),
+          onChanged: (v) => setState(() {
+            if (v ?? false) {
+              _checked.add(c.productId);
+            } else {
+              _checked.remove(c.productId);
+            }
+          }),
+        ),
+        Expanded(child: text),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final master = widget.master;
-    final actual = master.stockMode == MasterStockMode.actual;
-    final lines = <Widget>[];
-    for (final c in master.components) {
-      final shortage = shortageLabel(c.shortUnits);
-      if (!actual && shortage == null) {
-        continue;
-      }
-      lines.add(Text.rich(
-        TextSpan(
-          text: actual
-              ? '${c.productName} 낱개 ${c.unitStock ?? 0}개'
-              : c.productName,
-          children: [
-            if (shortage != null)
-              TextSpan(
-                text: ' · $shortage',
-                style: const TextStyle(
-                  color: AppColors.cancelBadgeForeground,
-                ),
-              ),
-          ],
-        ),
-        style: const TextStyle(fontSize: 14),
-      ));
-    }
+    final hasOn = master.components.any((c) => c.actualStock);
+    final hasOff = master.components.any((c) => !c.actualStock);
+    final anyChecked = master.components
+        .any((c) => !c.actualStock && _checked.contains(c.productId));
+    final hintStyle = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -220,27 +162,23 @@ class _MasterStockModeCardState extends State<MasterStockModeCard> {
             ),
             style: const TextStyle(fontSize: 14),
           ),
-          for (final line in lines) ...[
-            const SizedBox(height: 4),
-            line,
-          ],
-          if (_error.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          for (final c in master.components) _line(c),
+          if (hasOn) ...[
             const SizedBox(height: 8),
-            AppErrorBox(message: _error),
+            Text('입출고 화면의 조정으로 고칩니다', style: hintStyle),
+            Text('끄기는 물품 화면에서', style: hintStyle),
           ],
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: actual
-                ? [
-                    _button(_keyUnits, '낱개 재고 고치기', _handleUnits),
-                    _button(_keyToAlways, '상시 입고 모드로 바꾸기', _handleToAlways),
-                  ]
-                : [
-                    _button(_keyToActual, '실제 재고 모드로 바꾸기', _handleToActual),
-                  ],
-          ),
+          if (hasOff) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: anyChecked ? _handleTurnOn : null,
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('실제 재고로 관리'),
+            ),
+          ],
         ],
       ),
     );
