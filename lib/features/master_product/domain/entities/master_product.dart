@@ -145,6 +145,9 @@ class MasterProduct {
 
   /// FEATURE_2612_13 / D73: the stored sold-out state (null = no options).
   final MasterStockState? stockState;
+  /// FEATURE_2612_12 / D30: marketplace account ids with a seller cancel the
+  /// order sync has not read yet (master detail read only; empty elsewhere).
+  final List<int> cancelRequestedAccountIds;
 
   const MasterProduct({
     required this.id,
@@ -164,6 +167,7 @@ class MasterProduct {
     this.stockMode = MasterStockMode.alwaysStocked,
     this.shortageUnits = 0,
     this.stockState,
+    this.cancelRequestedAccountIds = const [],
   });
 }
 

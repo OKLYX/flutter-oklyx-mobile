@@ -222,6 +222,10 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   ListingMatrix? _matrix;
   MasterProduct? _master;
+  // FEATURE_2612_12 / D30 · R7: accounts with a seller cancel the order sync
+  // has not read yet — kept apart from _master (a panel save response
+  // carries none).
+  List<int> _cancelRequestedAccountIds = const [];
   List<CarrierRate> _carrierRates = [];
   List<MasterBox> _packages = [];
   List<MasterOption> _options = [];
@@ -351,6 +355,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     setState(() {
       _matrix = matrix;
       _master = master;
+      _cancelRequestedAccountIds = master.cancelRequestedAccountIds;
       _options = master.options;
       _selected = {};
       _isLoading = false;
@@ -1904,6 +1909,26 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
                           style: TextStyle(
                             fontSize: 11,
                             color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    // FEATURE_2612_12 / D30: left of 「조치 필요 n」, no count.
+                    if (_cancelRequestedAccountIds.contains(row.accountId))
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          kOrderCancelRequestedTag,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.warningForeground,
                           ),
                         ),
                       ),
