@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
@@ -42,6 +43,7 @@ import '../widgets/elevenst_seller_action_sections.dart';
 import '../widgets/extra_invoice_field.dart';
 import '../widgets/lotteon_invoice_edit_sheet.dart';
 import '../widgets/lotteon_order_sections.dart';
+import '../widgets/order_cancel_sold_out_ask.dart';
 import '../widgets/internal_stage_badge.dart';
 import '../widgets/order_next_step_card.dart';
 import '../widgets/parcel_carrier_sheet.dart';
@@ -2610,6 +2612,12 @@ class _CancelSectionState extends State<_CancelSection> {
         final result = state.result!;
         if (result.cancelled.isEmpty) return;
         showSuccessToast(context, '취소 접수 완료 — ${result.succeededQty}개');
+        final code = _reasonCode;
+        if (code != null &&
+            isSoldOutCancelReason(widget.order.platform, code)) {
+          unawaited(askMasterSoldOutAfterCancel(context,
+              orderLineId: widget.order.id));
+        }
       },
       builder: (context, state) {
         // 결제완료·상품준비중 쿠팡 주문에만 노출한다(D2·D10). 403 이면 진입점을 숨긴다.

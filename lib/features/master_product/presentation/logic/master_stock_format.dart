@@ -81,17 +81,57 @@ List<String> masterStockResultLines(List<MasterStockResult> results) {
         '저장만 ${r.savedOnlyCount}건 · '
         '실패 ${r.failedCount}건(저장은 됨)');
     for (final f in r.failures) {
-      final platform = f.platform;
-      final head = [
-        f.sellerName,
-        if (platform != null) platformName(platform),
-        f.optionName,
-      ].whereType<String>().join(' · ');
-      final message = f.message;
-      lines.add(message == null ? head : '$head — $message');
+      lines.add(_failureLine(f));
     }
   }
   return lines;
+}
+
+/// FEATURE_2612_12 / R2: the order detail re-read or the master read failed.
+const String kOrderCancelSoldOutReadFailed =
+    '마스터 품절 여부를 불러오지 못했습니다.';
+
+/// FEATURE_2612_12 / R2: the sold-out request failed (fallback text).
+const String kSoldOutFailedMessage = '품절 처리에 실패했습니다.';
+
+/// FEATURE_2612_12 / D3 (T1): the question on top of the sold-out sheet
+/// opened from the order detail.
+String orderCancelSoldOutQuestion(String masterName) =>
+    '「$masterName」 전체를 품절로 할까요?';
+
+/// FEATURE_2612_12 / D9 (T3): result lines of the sold-out asked from the
+/// order detail — a notice line alone, or the count line (the saved-only
+/// part only when > 0) followed by one line per failure.
+List<String> orderCancelSoldOutResultLines(List<MasterStockResult> results) {
+  final lines = <String>[];
+  for (final r in results) {
+    final notice = r.notice;
+    if (notice != null) {
+      lines.add('${r.masterName}: $notice');
+      continue;
+    }
+    final head = '${r.masterName}: 마켓 반영 완료 ${r.pushedCount}건 · '
+        '마켓 반영 실패 ${r.failedCount}건';
+    lines.add(r.savedOnlyCount > 0
+        ? '$head · 마켓에 없는 옵션 ${r.savedOnlyCount}건(저장만)'
+        : head);
+    for (final f in r.failures) {
+      lines.add(_failureLine(f));
+    }
+  }
+  return lines;
+}
+
+/// One failure line — seller · platform · option, then the market text.
+String _failureLine(MasterStockFailure f) {
+  final platform = f.platform;
+  final head = [
+    f.sellerName,
+    if (platform != null) platformName(platform),
+    f.optionName,
+  ].whereType<String>().join(' · ');
+  final message = f.message;
+  return message == null ? head : '$head — $message';
 }
 
 /// FEATURE_2612_04 / D1 · D16: stock tab order — null = 「전체」.
