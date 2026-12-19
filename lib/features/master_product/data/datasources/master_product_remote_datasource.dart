@@ -282,53 +282,111 @@ class MasterProductRemoteDataSource {
     return masterStockBatchFromJson(data as Json);
   }
 
-  /// FEATURE_2612_03 E2
-  Future<List<MasterStockResult>> releaseSoldOut(List<int> masterIds) async {
+  /// FEATURE_2612_13 E1P
+  Future<SoldOutPreview> soldOutPreview(List<int> masterIds) async {
+    final data = await api.post(
+        '/api/admin/master-products/sold-out/preview',
+        body: {'masterIds': masterIds});
+    return soldOutPreviewFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E2 · FEATURE_2612_13 D67
+  Future<List<MasterStockResult>> releaseSoldOut(List<int> masterIds,
+      {required bool reviveChannelPauses}) async {
     final data = await api.post(
         '/api/admin/master-products/sold-out/release',
-        body: {'masterIds': masterIds});
+        body: {
+          'masterIds': masterIds,
+          'reviveChannelPauses': reviveChannelPauses,
+        });
     return masterStockBatchFromJson(data as Json);
   }
 
-  /// FEATURE_2612_03 E3
-  Future<MasterUnitStocks> getUnitStocks(int id) async {
-    final data = await api.get('/api/admin/master-products/$id/unit-stocks');
-    return masterUnitStocksFromJson(data as Json);
-  }
-
-  /// FEATURE_2612_03 E4
-  Future<MasterStockResult> saveUnitStocks(int id, List<MasterUnitInput> units,
-      {required bool release}) async {
-    final data = await api.put('/api/admin/master-products/$id/unit-stocks',
-        body: {
-          'units': [for (final u in units) masterUnitInputToJson(u)],
-          'release': release,
-        });
-    return masterStockResultFromJson(data as Json);
-  }
-
-  /// FEATURE_2612_03 E5
-  Future<MasterStockResult> changeStockMode(int id, MasterStockMode mode,
-      {List<MasterUnitInput>? units}) async {
-    final data = await api.put('/api/admin/master-products/$id/stock-mode',
-        body: {
-          'stockMode': mode.wire,
-          if (units != null)
-            'units': [for (final u in units) masterUnitInputToJson(u)],
-        });
-    return masterStockResultFromJson(data as Json);
-  }
-
-  /// FEATURE_2612_03 E6
-  Future<MasterStockResult> releaseChannelSoldOut(int id, int listingId,
-      {List<MasterUnitInput>? units}) async {
+  /// FEATURE_2612_13 E2P
+  Future<ReleasePreview> releasePreview(List<int> masterIds) async {
     final data = await api.post(
-        '/api/admin/master-products/$id/channels/$listingId/sold-out/release',
-        body: {
-          if (units != null)
-            'units': [for (final u in units) masterUnitInputToJson(u)],
-        });
+        '/api/admin/master-products/sold-out/release/preview',
+        body: {'masterIds': masterIds});
+    return releasePreviewFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_03 E6 (FEATURE_2612_13: no body)
+  Future<MasterStockResult> releaseChannelSoldOut(
+      int id, int listingId) async {
+    final data = await api.post(
+        '/api/admin/master-products/$id/channels/$listingId/sold-out/release');
     return masterStockResultFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E7
+  Future<MasterStockResult> pauseChannel(int id, int listingId) async {
+    final data = await api
+        .post('/api/admin/master-products/$id/channels/$listingId/pause');
+    return masterStockResultFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E8
+  Future<ActualStockOnPreview> actualStockOnPreview(
+      List<int> productIds) async {
+    final data = await api.post('/api/admin/actual-stock/on/preview',
+        body: {'productIds': productIds});
+    return actualStockOnPreviewFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E9 — [counts] empty = the key is left out.
+  Future<List<MasterStockResult>> turnOnActualStock(List<int> productIds,
+      {required bool perSeller,
+      required List<ActualStockCount> counts}) async {
+    final data = await api.post('/api/admin/actual-stock/on', body: {
+      'productIds': productIds,
+      'perSeller': perSeller,
+      if (counts.isNotEmpty)
+        'counts': [for (final c in counts) actualStockCountToJson(c)],
+    });
+    return masterStockBatchFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E10
+  Future<ActualStockOffPreview> actualStockOffPreview(
+      List<int> productIds) async {
+    final data = await api.post('/api/admin/actual-stock/off/preview',
+        body: {'productIds': productIds});
+    return actualStockOffPreviewFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E11
+  Future<List<MasterStockResult>> turnOffActualStock(List<int> productIds,
+      {required bool reviveChannelPauses, int? releaseMasterId}) async {
+    final data = await api.post('/api/admin/actual-stock/off', body: {
+      'productIds': productIds,
+      if (releaseMasterId != null) 'releaseMasterId': releaseMasterId,
+      'reviveChannelPauses': reviveChannelPauses,
+    });
+    return masterStockBatchFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E12
+  Future<ProductActualStock> getProductActualStock(int productId) async {
+    final data =
+        await api.get('/api/admin/products/$productId/actual-stock');
+    return productActualStockFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E13
+  Future<List<MasterStockResult>> changeActualStockMethod(int productId,
+      {required bool perSeller}) async {
+    final data = await api.put(
+        '/api/admin/products/$productId/actual-stock/method',
+        body: {'perSeller': perSeller});
+    return masterStockBatchFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_13 E14
+  Future<List<MasterStockResult>> clearSalePauses(
+      List<int> listingOptionIds) async {
+    final data = await api.post('/api/admin/sale-pauses/clear',
+        body: {'listingOptionIds': listingOptionIds});
+    return masterStockBatchFromJson(data as Json);
   }
 
   /// FEATURE_2612_04 R4

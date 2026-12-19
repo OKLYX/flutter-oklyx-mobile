@@ -17,28 +17,28 @@ import '../logic/master_stock_format.dart';
 /// ```dart
 /// MasterStockBadges(
 ///   stockMode: m.stockMode,
-///   options: m.options,
+///   stockState: m.stockState,
 ///   shortageUnits: m.shortageUnits,
 /// )
 /// ```
 ///
-/// ⚠️ Labels and the sold-out decision come from `master_stock_format.dart`.
+/// ⚠️ The sold-out state is the server's stored D73 state (FEATURE_2612_13);
+///    labels come from `master_stock_format.dart`.
 /// ❌ Do not draw the same badges separately on a screen.
 class MasterStockBadges extends StatelessWidget {
   final MasterStockMode stockMode;
-  final List<MasterOption> options;
+  final MasterStockState? stockState;
   final int shortageUnits;
 
   const MasterStockBadges({
     required this.stockMode,
-    required this.options,
+    required this.stockState,
     required this.shortageUnits,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
-    final state = soldOutStateOf(options);
     final shortage = shortageLabel(shortageUnits);
     final actual = stockMode == MasterStockMode.actual;
     return Wrap(
@@ -51,13 +51,13 @@ class MasterStockBadges extends StatelessWidget {
           foreground:
               actual ? AppColors.infoForeground : AppColors.textSecondary,
         ),
-        if (state == MasterSoldOutState.soldOut)
+        if (stockState == MasterStockState.soldOut)
           const _Badge(
             text: '품절',
             background: AppColors.cancelBadgeSurface,
             foreground: AppColors.cancelBadgeForeground,
           ),
-        if (state == MasterSoldOutState.partial)
+        if (stockState == MasterStockState.partial)
           const _Badge(
             text: '일부 품절',
             background: AppColors.warningSurface,

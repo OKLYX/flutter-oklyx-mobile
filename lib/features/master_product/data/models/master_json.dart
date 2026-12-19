@@ -39,6 +39,9 @@ MasterComponent masterComponentFromJson(Json j) => MasterComponent(
       netContentUnit: _strN(j['netContentUnit']),
       unitStock: _intN(j['unitStock']),
       shortUnits: _intN(j['shortUnits']) ?? 0,
+      actualStock: j['actualStock'] == true,
+      perSeller: j['perSeller'] == true,
+      sellerStocks: _list(j['sellerStocks'], sellerStockLineFromJson),
     );
 
 MasterOptionItem masterOptionItemFromJson(Json j) => MasterOptionItem(
@@ -88,6 +91,7 @@ MasterProduct masterProductFromJson(Json j) => MasterProduct(
       priceRecalcFailedCount: _intN(j['priceRecalcFailedCount']) ?? 0,
       stockMode: masterStockModeFromWire(j['stockMode']),
       shortageUnits: _intN(j['shortageUnits']) ?? 0,
+      stockState: masterStockStateFromWire(j['stockState']),
     );
 
 // ── FEATURE_2612_03 stock mode · sold-out ────────────────────────────────
@@ -104,14 +108,6 @@ MasterStockFailure masterStockFailureFromJson(Json j) => MasterStockFailure(
       message: _strN(j['message']),
     );
 
-MasterUnitStockLine masterUnitStockLineFromJson(Json j) =>
-    MasterUnitStockLine(
-      productId: _int(j['productId']),
-      productName: _strN(j['productName']),
-      unitStock: _intN(j['unitStock']),
-      balance: _intN(j['balance']),
-    );
-
 MasterStockResult masterStockResultFromJson(Json j) => MasterStockResult(
       masterId: _int(j['masterId']),
       masterName: _str(j['masterName']),
@@ -125,15 +121,127 @@ MasterStockResult masterStockResultFromJson(Json j) => MasterStockResult(
 List<MasterStockResult> masterStockBatchFromJson(Json j) =>
     _list(j['results'], masterStockResultFromJson);
 
-MasterUnitStocks masterUnitStocksFromJson(Json j) => MasterUnitStocks(
+// ── FEATURE_2612_13 actual stock · sale pause ────────────────────────────
+MasterStockState? masterStockStateFromWire(Object? v) {
+  for (final s in MasterStockState.values) {
+    if (s.wire == v) {
+      return s;
+    }
+  }
+  return null;
+}
+
+SalePause? salePauseFromWire(Object? v) {
+  for (final p in SalePause.values) {
+    if (p.wire == v) {
+      return p;
+    }
+  }
+  return null;
+}
+
+PausedOptionView pausedOptionViewFromJson(Json j) => PausedOptionView(
+      listingOptionId: _int(j['listingOptionId']),
       masterId: _int(j['masterId']),
-      stockMode: masterStockModeFromWire(j['stockMode']),
-      stockLinked: _bool(j['stockLinked']),
-      components: _list(j['components'], masterUnitStockLineFromJson),
+      masterName: _str(j['masterName']),
+      listingId: _int(j['listingId']),
+      sellerName: _str(j['sellerName']),
+      platform: _str(j['platform']),
+      optionName: _str(j['optionName']),
+      salePause: salePauseFromWire(j['salePause']) ?? SalePause.channel,
     );
 
-Json masterUnitInputToJson(MasterUnitInput u) =>
-    {'productId': u.productId, 'unitStock': u.unitStock};
+SoldOutPreview soldOutPreviewFromJson(Json j) => SoldOutPreview(
+      stockWarnings: _list(j['stockWarnings'], stockWarningLineFromJson),
+      relatedMasters: _list(j['relatedMasters'], relatedMasterLineFromJson),
+    );
+
+StockWarningLine stockWarningLineFromJson(Json j) => StockWarningLine(
+      productId: _int(j['productId']),
+      productName: _str(j['productName']),
+      sellerName: _strN(j['sellerName']),
+      unitStock: _int(j['unitStock']),
+    );
+
+RelatedMasterLine relatedMasterLineFromJson(Json j) => RelatedMasterLine(
+      masterId: _int(j['masterId']),
+      masterName: _str(j['masterName']),
+      stockMode: masterStockModeFromWire(j['stockMode']),
+      sharedProductNames: _strList(j['sharedProductNames']),
+      stockState: masterStockStateFromWire(j['stockState']),
+    );
+
+ReleasePreview releasePreviewFromJson(Json j) => ReleasePreview(
+      channelPauses: _list(j['channelPauses'], channelPauseLineFromJson),
+    );
+
+ChannelPauseLine channelPauseLineFromJson(Json j) => ChannelPauseLine(
+      masterId: _int(j['masterId']),
+      masterName: _str(j['masterName']),
+      listingId: _int(j['listingId']),
+      sellerName: _str(j['sellerName']),
+      platform: _str(j['platform']),
+    );
+
+ActualStockOnPreview actualStockOnPreviewFromJson(Json j) =>
+    ActualStockOnPreview(
+      stockLinked: _bool(j['stockLinked']),
+      products: _list(j['products'], actualStockProductLineFromJson),
+      masters: _list(j['masters'], actualStockMasterLineFromJson),
+      sellers: _list(j['sellers'], sellerBalanceLineFromJson),
+    );
+
+ActualStockProductLine actualStockProductLineFromJson(Json j) =>
+    ActualStockProductLine(
+      productId: _int(j['productId']),
+      productName: _str(j['productName']),
+      actualStock: _bool(j['actualStock']),
+      perSeller: _bool(j['perSeller']),
+    );
+
+ActualStockMasterLine actualStockMasterLineFromJson(Json j) =>
+    ActualStockMasterLine(
+      masterId: _int(j['masterId']),
+      masterName: _str(j['masterName']),
+      stockMode: masterStockModeFromWire(j['stockMode']),
+      stockState: masterStockStateFromWire(j['stockState']),
+      becomesAlwaysStocked: _bool(j['becomesAlwaysStocked']),
+    );
+
+SellerBalanceLine sellerBalanceLineFromJson(Json j) => SellerBalanceLine(
+      sellerId: _int(j['sellerId']),
+      sellerName: _str(j['sellerName']),
+      productId: _int(j['productId']),
+      onHand: _int(j['onHand']),
+    );
+
+ActualStockOffPreview actualStockOffPreviewFromJson(Json j) =>
+    ActualStockOffPreview(
+      masters: _list(j['masters'], actualStockMasterLineFromJson),
+    );
+
+ProductActualStock productActualStockFromJson(Json j) => ProductActualStock(
+      productId: _int(j['productId']),
+      productName: _str(j['productName']),
+      actualStock: _bool(j['actualStock']),
+      perSeller: _bool(j['perSeller']),
+      actualStockSince: _strN(j['actualStockSince']),
+      unitStock: _intN(j['unitStock']),
+      sellerStocks: _list(j['sellerStocks'], sellerStockLineFromJson),
+      masters: _list(j['masters'], actualStockMasterLineFromJson),
+    );
+
+SellerStockLine sellerStockLineFromJson(Json j) => SellerStockLine(
+      sellerId: _int(j['sellerId']),
+      sellerName: _str(j['sellerName']),
+      unitStock: _int(j['unitStock']),
+    );
+
+Json actualStockCountToJson(ActualStockCount c) => {
+      'productId': c.productId,
+      'sellerId': c.sellerId,
+      'quantity': c.quantity,
+    };
 
 MasterStockStateCounts masterStockStateCountsFromJson(Json j) =>
     MasterStockStateCounts(
@@ -507,6 +615,7 @@ ListingOptionSummary listingOptionSummaryFromJson(Json j) =>
       masterOptionId: _intN(j['masterOptionId']),
       auctionSellingPrice: _numN(j['auctionSellingPrice']),
       auctionPriceSource: _strN(j['auctionPriceSource']),
+      salePause: j['salePause'] as String?,
     );
 
 ListingOptions listingOptionsFromJson(Json j) => ListingOptions(

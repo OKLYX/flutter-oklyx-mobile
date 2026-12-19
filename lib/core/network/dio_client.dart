@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'package:flutter_oklyn_mobile/core/constants/app_constants.dart';
 import 'interceptors/response_interceptor.dart';
+import 'interceptors/sale_pause_interceptor.dart';
 
 class DioClient {
   static final DioClient _instance = DioClient._internal();
@@ -26,9 +27,7 @@ class DioClient {
       ),
     );
 
-    _dio.interceptors.addAll([
-      ResponseInterceptor(),
-    ]);
+    _dio.interceptors.addAll([ResponseInterceptor(), SalePauseInterceptor()]);
     // RequestInterceptor and ErrorInterceptor will be added by service_locator
     // after all dependencies are ready
   }
