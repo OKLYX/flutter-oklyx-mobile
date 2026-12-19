@@ -21,7 +21,7 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 ///   actual_stock_on_sheet.dart
 ///
 /// Returns the results of E9, or `null` when closed. Used by the master
-/// stock card and the product detail card.
+/// detail header and the product detail card.
 ///
 /// **Usage**:
 /// ```dart

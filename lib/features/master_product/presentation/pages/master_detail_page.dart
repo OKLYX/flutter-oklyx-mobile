@@ -42,6 +42,8 @@ import 'package:flutter_oklyn_mobile/features/master_product/presentation/widget
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_option_editor.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_registration_suffix_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_section_bar.dart';
+import '../widgets/actual_stock_on_sheet.dart';
+import '../widgets/actual_stock_pick_sheet.dart';
 import '../widgets/master_stock_mode_card.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_shipping_override_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_tags_panel.dart';
@@ -1230,6 +1232,27 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     }
   }
 
+  // FEATURE_2612_12 / D12 · R4: header pick → turn-on sheet → result dialog.
+  Future<void> _handleActualStockOn() async {
+    final master = _master;
+    if (master == null) {
+      return;
+    }
+    final ids = await showActualStockPickSheet(context, master: master);
+    if (ids == null || !mounted) {
+      return;
+    }
+    final results = await showActualStockOnSheet(
+      context,
+      productIds: ids,
+      currentMasterId: master.id,
+    );
+    if (results == null || !mounted) {
+      return;
+    }
+    await _showStockResults(results);
+  }
+
   Future<void> _showStockResults(List<MasterStockResult> results) async {
     await showAppConfirmDialog(
       context,
@@ -1572,6 +1595,11 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
           Text(
             '모든 채널이 최신입니다',
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+        if (_master?.components.any((c) => !c.actualStock) ?? false)
+          OutlinedButton(
+            onPressed: _stockBusy || _busy ? null : _handleActualStockOn,
+            child: const Text('실제 재고로 관리'),
           ),
         OutlinedButton(
           onPressed:
@@ -2249,7 +2277,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
                 ),
               ],
               const SizedBox(height: 8),
-              MasterStockModeCard(master: master, onChanged: _load),
+              MasterStockModeCard(master: master),
               const SizedBox(height: 8),
               MasterOptionEditor(
                 master: master,
