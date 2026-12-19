@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -15,6 +17,7 @@ import '../../domain/entities/order_item.dart';
 import '../bloc/lotteon_order_action_bloc.dart';
 import '../bloc/lotteon_order_action_event.dart';
 import '../bloc/lotteon_order_action_state.dart';
+import 'order_cancel_sold_out_ask.dart';
 
 /// The one LotteON code the screen keeps: 「제작지연」 needs a detail reason
 /// (§3-4 contract value, FEATURE_2611_23 / D26).
@@ -377,6 +380,12 @@ class _LotteonSellerCancelSectionState
               context,
               '롯데ON 에 취소를 보냈습니다. 다음 동기화 뒤 취소로 표시됩니다.',
             );
+            final code = _reasonCode.value;
+            if (code != null &&
+                isSoldOutCancelReason(widget.order.platform, code)) {
+              unawaited(askMasterSoldOutAfterCancel(context,
+                  orderLineId: widget.order.id));
+            }
           } else if (result.failed.isNotEmpty) {
             // LotteON's own code and wording, as given (R53).
             final failed = result.failed.first;
