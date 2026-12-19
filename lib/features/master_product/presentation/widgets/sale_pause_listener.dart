@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_oklyn_mobile/config/router/app_router.dart';
 import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
 import 'package:flutter_oklyn_mobile/core/network/sale_pause_notifier.dart';
+import 'package:flutter_oklyn_mobile/shared/widgets/app_confirm_dialog.dart';
+import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
 import '../../domain/usecases/master_product_usecase.dart';
 import '../logic/master_stock_format.dart';
 import '../utils/failure_text.dart';
@@ -72,64 +74,29 @@ class _SalePauseListenerState extends State<SalePauseListener> {
       return;
     }
     _open = true;
-    var busy = false;
-    var error = '';
-    await showDialog<void>(
-      context: dialogContext,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final scheme = Theme.of(context).colorScheme;
-          Future<void> resume() async {
-            setDialogState(() {
-              busy = true;
-              error = '';
-            });
-            final res = await useCase.clearSalePauses(
-              [for (final o in options) o.listingOptionId],
-            );
-            if (!context.mounted) {
-              return;
-            }
-            res.fold(
-              (f) => setDialogState(() {
-                error = failureText(f, '저장에 실패했습니다.');
-                busy = false;
-              }),
-              (_) => Navigator.of(context).pop(),
-            );
-          }
-
-          return AlertDialog(
-            title: const Text('다시 팔기'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(pausedOptionsQuestion(options)),
-                  if (error.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(error, style: TextStyle(color: scheme.error)),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: busy ? null : () => Navigator.of(context).pop(),
-                child: const Text('그대로 두기'),
-              ),
-              TextButton(
-                onPressed: busy ? null : resume,
-                child: const Text('다시 팔기'),
-              ),
-            ],
-          );
-        },
-      ),
+    final resume = await showAppConfirmDialog(
+      dialogContext,
+      title: '다시 팔기',
+      message: pausedOptionsQuestion(options),
+      confirmText: '다시 팔기',
+      cancelText: '그대로 두기',
     );
     _open = false;
     _notifier.clear();
+    if (!resume) {
+      return;
+    }
+    final res = await useCase.clearSalePauses(
+      [for (final o in options) o.listingOptionId],
+    );
+    res.fold(
+      (f) {
+        if (dialogContext.mounted) {
+          showErrorToast(dialogContext, failureText(f, '저장에 실패했습니다.'));
+        }
+      },
+      (_) {},
+    );
   }
 
   @override
