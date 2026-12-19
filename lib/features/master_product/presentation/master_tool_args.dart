@@ -28,7 +28,7 @@ class ChannelOptionsArgs {
 
 /// `Routes.masterChannelStock` — result: `true` (saved).
 /// FEATURE_2612_03: [stockMode] decides the row kind · [masterSoldOut] =
-/// every master option is 0 (release asks for unit stocks on actual).
+/// every master option is 0.
 class ChannelStockArgs {
   final int listingId;
   final String channelLabel;
