@@ -13,6 +13,7 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/scaffold_with_nav_bar.dart';
 import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
+import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/product_actual_stock_card.dart';
 import 'package:flutter_oklyn_mobile/features/product/domain/entities/count_unit.dart';
 import 'package:flutter_oklyn_mobile/features/product/domain/entities/purchase_place.dart';
 import 'package:flutter_oklyn_mobile/features/product/domain/entities/unit.dart';
@@ -258,6 +259,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         AppCard(
                           child: ProductImageGallery.server(productId: product.id),
                         ),
+                        const SizedBox(height: 12),
+                        ProductActualStockCard(productId: product.id),
                         const SizedBox(height: 12),
                         _EditableBasicInfoCard(
                           product: product,

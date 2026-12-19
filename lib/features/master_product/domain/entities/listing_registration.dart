@@ -423,6 +423,9 @@ class ListingOptionSummary {
   /// FEATURE_2610_26 / D53 ②: origin of [auctionSellingPrice]; null elsewhere.
   final String? auctionPriceSource;
 
+  // FEATURE_2612_13 / D62: MASTER_SOLD_OUT · CHANNEL · null = selling.
+  final String? salePause;
+
   const ListingOptionSummary({
     required this.optionId,
     required this.optionName,
@@ -438,6 +441,7 @@ class ListingOptionSummary {
     this.masterOptionId,
     this.auctionSellingPrice,
     this.auctionPriceSource,
+    this.salePause,
   });
 }
 

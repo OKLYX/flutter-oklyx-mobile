@@ -11,7 +11,6 @@ import 'package:flutter_oklyn_mobile/features/master_product/domain/usecases/mas
 import '../logic/master_stock_format.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/master_tool_args.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/utils/failure_text.dart';
-import '../widgets/unit_stock_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_confirm_dialog.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/scaffold_with_nav_bar.dart';
@@ -40,9 +39,10 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 /// ⚠️ `needsResync` (other platforms, not DRAFT) stays open with a notice
 /// after saving.
 /// FEATURE_2612_03: stockMode decides the row — alwaysStocked =
-/// [판매중]/[품절] (legacy numbers keep the field), actual = text only (D45);
-/// channel-only rows keep the field. [이 채널 품절] = 0 for every active
-/// row; [품절 해제] = E6.
+/// [판매중]/[품절] (legacy numbers keep the field); channel-only rows keep
+/// the field. actual = state text only; [이 채널 일시 정지] = E7 ·
+/// [이 채널 재개] = E6 (FEATURE_2612_13 / D68 · D75). alwaysStocked =
+/// [이 채널 품절] (0 for every active row) · [품절 해제] = E6.
 /// FEATURE_2612_04 / D7 · D18 · D23: one button — [품절 해제] when every
 /// active row is 0 or the master is sold out, else [이 채널 품절]; 409 → D25.
 class ChannelStockPage extends StatefulWidget {
@@ -260,26 +260,13 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     );
   }
 
-  // [품절 해제] — an actual-stock master that is sold out needs unit stocks.
+  // [품절 해제] · [이 채널 재개] — E6 (FEATURE_2612_13 / D52 · D68).
   Future<void> _handleRelease() async {
-    final args = widget.args;
-    if (args.stockMode == MasterStockMode.actual && _masterSoldOut) {
-      final units = await showUnitStockSheet(
-        context,
-        masterId: args.masterId,
-        submitLabel: '품절 해제',
-      );
-      if (units == null || !mounted) {
-        return;
-      }
-      await _runRelease(units);
-      return;
-    }
-    await _runRelease(null);
+    await _runRelease();
   }
 
   // The only E6 call of this page.
-  Future<void> _runRelease(List<MasterUnitInput>? units) async {
+  Future<void> _runRelease() async {
     setState(() {
       _stockBusy = 'RELEASE';
       _error = '';
@@ -288,7 +275,6 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     final res = await _useCase.releaseChannelSoldOut(
       widget.args.masterId,
       widget.args.listingId,
-      units: units,
     );
     if (!mounted) {
       return;
@@ -302,6 +288,36 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
       }
       setState(() {
         _error = failureText(failure, '품절 해제에 실패했습니다.');
+        _stockBusy = null;
+      });
+      return;
+    }
+    _result = true;
+    setState(() {
+      _stockResult = res.toNullable();
+      _stockBusy = null;
+    });
+    await _load();
+  }
+
+  // FEATURE_2612_13 / D68: [이 채널 일시 정지] of an ACTUAL master = E7.
+  Future<void> _handleChannelPause() async {
+    setState(() {
+      _stockBusy = 'SOLD_OUT';
+      _error = '';
+      _stockResult = null;
+    });
+    final res = await _useCase.pauseChannel(
+      widget.args.masterId,
+      widget.args.listingId,
+    );
+    if (!mounted) {
+      return;
+    }
+    final failure = res.fold((f) => f, (_) => null);
+    if (failure != null) {
+      setState(() {
+        _error = failureText(failure, '품절 처리에 실패했습니다.');
         _stockBusy = null;
       });
       return;
@@ -347,8 +363,17 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     final channelIsSoldOut = channelSoldOut(_masterSoldOut, [
       for (final r in _rows) r.stockQuantity,
     ]);
-    final stockAction =
-        channelIsSoldOut ? _handleRelease : _handleChannelSoldOut;
+    final channelPaused =
+        _rows.any((r) => _isLinked(r) && r.salePause != null);
+    final VoidCallback stockAction;
+    final String stockLabel;
+    if (actual) {
+      stockAction = channelPaused ? _handleRelease : _handleChannelPause;
+      stockLabel = channelPaused ? '이 채널 재개' : '이 채널 일시 정지';
+    } else {
+      stockAction = channelIsSoldOut ? _handleRelease : _handleChannelSoldOut;
+      stockLabel = channelIsSoldOut ? '품절 해제' : '이 채널 품절';
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -436,15 +461,15 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
                     onPressed: stockLocked ? null : stockAction,
                     child: _stockBusy != null
                         ? const AppBusyLabel('처리 중...')
-                        : Text(channelIsSoldOut ? '품절 해제' : '이 채널 품절'),
+                        : Text(stockLabel),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               if (actual)
                 Text(
-                  '실제 재고 모드 마스터는 채널마다 숫자를 넣지 않습니다 — '
-                  '품절 · 품절 해제만 합니다.',
+                  '실제 재고 마스터는 채널마다 숫자를 넣지 않습니다 — '
+                  '이 채널 일시 정지 · 재개만 합니다.',
                   style:
                       TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                 )
@@ -583,16 +608,16 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
             child: Text(r.optionName, style: const TextStyle(fontSize: 14)),
           ),
           const SizedBox(width: 8),
-          if (r.stockQuantity == 0)
-            _Chip(
-              text: '품절',
-              background: scheme.errorContainer,
-              foreground: scheme.error,
+          if (r.salePause == null)
+            Text(
+              '판매 중 · 재고 ${r.stockQuantity ?? r.maxStock}개',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
             )
           else
-            Text(
-              '재고 ${r.maxStock}개 (낱개 재고로 계산)',
-              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            _Chip(
+              text: salePauseLabel(r.salePause),
+              background: scheme.errorContainer,
+              foreground: scheme.error,
             ),
         ],
       ),

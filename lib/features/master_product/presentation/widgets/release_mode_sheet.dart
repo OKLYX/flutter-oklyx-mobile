@@ -1,46 +1,48 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/entities/master_product.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 
+/// FEATURE_2612_13 / D51: how an ACTUAL master is released — 「실제 재고」
+/// (E2) or 「상시 입고」 (turn its actual products off, E11).
+enum ReleaseModeChoice { actual, turnOff }
+
 /// Opens the release-mode chooser of the detail header [품절 해제]
-/// (FEATURE_2612_04 / D6 · D19 · R10).
+/// (FEATURE_2612_04 / D6 · D19 · R10 · FEATURE_2612_13 / D51 · R16).
 ///
-/// **Purpose**: pick the stock mode a sold-out master is released with —
-/// always-stocked (E2) or actual stock (unit stock sheet → E4).
+/// **Purpose**: pick how a sold-out ACTUAL master is released — sell from
+/// the ledger stock again, or turn its actual products off and release at
+/// 9999. An ALWAYS_STOCKED master never opens this (R16).
 /// **File**: lib/features/master_product/presentation/widgets/
 ///   release_mode_sheet.dart
 ///
-/// Returns the chosen mode, or `null` when closed.
+/// Returns the choice, or `null` when closed.
 ///
 /// **Usage**:
 /// ```dart
-/// final mode = await showReleaseModeSheet(context,
-///     current: master.stockMode);
-/// if (mode == MasterStockMode.alwaysStocked) { /* E2 */ }
+/// final choice = await showReleaseModeSheet(context);
+/// if (choice == ReleaseModeChoice.turnOff) { /* E11 */ }
 /// ```
 ///
-/// ⚠️ A button returns its mode at once — there is no second confirm.
-/// ❌ Do not call the server here — the caller runs E2 or the unit stock sheet.
-Future<MasterStockMode?> showReleaseModeSheet(
-  BuildContext context, {
-  required MasterStockMode current,
-}) =>
-    showAppSheet<MasterStockMode>(
+/// ⚠️ A button returns its choice at once — the release confirm sheet
+///    follows.
+/// ❌ Do not call the server here — the caller opens the release sheet.
+Future<ReleaseModeChoice?> showReleaseModeSheet(BuildContext context) =>
+    showAppSheet<ReleaseModeChoice>(
       context,
-      builder: (_) => ReleaseModeSheet(current: current),
+      builder: (_) => const ReleaseModeSheet(),
     );
 
-const List<({MasterStockMode mode, String label})> _choices = [
-  (mode: MasterStockMode.alwaysStocked, label: '상시 입고 — 바로 9999개로 풀기'),
-  (mode: MasterStockMode.actual, label: '실제 재고 — 낱개 재고 넣고 풀기'),
+const List<({ReleaseModeChoice choice, String label})> _choices = [
+  (choice: ReleaseModeChoice.actual, label: '실제 재고 — 장부 재고로 다시 팔기'),
+  (
+    choice: ReleaseModeChoice.turnOff,
+    label: '상시 입고 — 실제 재고 물품을 끄고 9999개로 풀기',
+  ),
 ];
 
 /// Body of [showReleaseModeSheet] — open it through that function.
 class ReleaseModeSheet extends StatelessWidget {
-  final MasterStockMode current;
-
-  const ReleaseModeSheet({required this.current, super.key});
+  const ReleaseModeSheet({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -63,31 +65,10 @@ class ReleaseModeSheet extends StatelessWidget {
               const Text('어떤 재고 관리 방식으로 다시 팔까요?'),
               const SizedBox(height: 16),
               for (final c in _choices) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(c.mode),
-                        child: Text(c.label),
-                      ),
-                    ),
-                    if (c.mode == current) ...[
-                      const SizedBox(width: 8),
-                      const Text('지금'),
-                    ],
-                  ],
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(c.choice),
+                  child: Text(c.label),
                 ),
-                if (c.mode != current)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '재고 관리 방식이 바뀝니다',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
                 const SizedBox(height: 12),
               ],
             ],

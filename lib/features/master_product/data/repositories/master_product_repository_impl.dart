@@ -7,6 +7,7 @@ import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/data/datasources/listing_registration_remote_datasource.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/data/datasources/master_product_remote_datasource.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/data/datasources/master_support_remote_datasource.dart';
+import '../models/master_json.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/entities/detail_content.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/entities/listing_registration.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/domain/entities/master_product.dart';
@@ -640,33 +641,80 @@ class MasterProductRepositoryImpl implements MasterProductRepository {
       _guard(() => masterDataSource.soldOut(masterIds));
 
   @override
-  Future<Either<Failure, List<MasterStockResult>>> releaseSoldOut(
+  Future<Either<Failure, SoldOutPreview>> soldOutPreview(
           List<int> masterIds) =>
-      _guard(() => masterDataSource.releaseSoldOut(masterIds));
+      _guard(() => masterDataSource.soldOutPreview(masterIds));
 
   @override
-  Future<Either<Failure, MasterUnitStocks>> getUnitStocks(int id) =>
-      _guard(() => masterDataSource.getUnitStocks(id));
+  Future<Either<Failure, List<MasterStockResult>>> releaseSoldOut(
+          List<int> masterIds,
+          {required bool reviveChannelPauses}) =>
+      _guard(() => masterDataSource.releaseSoldOut(masterIds,
+          reviveChannelPauses: reviveChannelPauses));
 
   @override
-  Future<Either<Failure, MasterStockResult>> saveUnitStocks(
-          int id, List<MasterUnitInput> units,
-          {required bool release}) =>
-      _guard(() =>
-          masterDataSource.saveUnitStocks(id, units, release: release));
-
-  @override
-  Future<Either<Failure, MasterStockResult>> changeStockMode(
-          int id, MasterStockMode mode,
-          {List<MasterUnitInput>? units}) =>
-      _guard(() => masterDataSource.changeStockMode(id, mode, units: units));
+  Future<Either<Failure, ReleasePreview>> releasePreview(
+          List<int> masterIds) =>
+      _guard(() => masterDataSource.releasePreview(masterIds));
 
   @override
   Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
-          int id, int listingId,
-          {List<MasterUnitInput>? units}) =>
-      _guard(() => masterDataSource.releaseChannelSoldOut(id, listingId,
-          units: units));
+          int id, int listingId) =>
+      _guard(() => masterDataSource.releaseChannelSoldOut(id, listingId));
+
+  @override
+  Future<Either<Failure, MasterStockResult>> pauseChannel(
+          int id, int listingId) =>
+      _guard(() => masterDataSource.pauseChannel(id, listingId));
+
+  @override
+  Future<Either<Failure, ActualStockOnPreview>> actualStockOnPreview(
+          List<int> productIds) =>
+      _guard(() => masterDataSource.actualStockOnPreview(productIds));
+
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> turnOnActualStock(
+          List<int> productIds,
+          {required bool perSeller,
+          required List<ActualStockCount> counts}) =>
+      _guard(() => masterDataSource.turnOnActualStock(productIds,
+          perSeller: perSeller, counts: counts));
+
+  @override
+  Future<Either<Failure, ActualStockOffPreview>> actualStockOffPreview(
+          List<int> productIds) =>
+      _guard(() => masterDataSource.actualStockOffPreview(productIds));
+
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> turnOffActualStock(
+          List<int> productIds,
+          {required bool reviveChannelPauses, int? releaseMasterId}) =>
+      _guard(() => masterDataSource.turnOffActualStock(productIds,
+          releaseMasterId: releaseMasterId,
+          reviveChannelPauses: reviveChannelPauses));
+
+  @override
+  Future<Either<Failure, ProductActualStock>> getProductActualStock(
+          int productId) =>
+      _guard(() => masterDataSource.getProductActualStock(productId));
+
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> changeActualStockMethod(
+          int productId,
+          {required bool perSeller}) =>
+      _guard(() => masterDataSource.changeActualStockMethod(productId,
+          perSeller: perSeller));
+
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> clearSalePauses(
+          List<int> listingOptionIds) =>
+      _guard(() => masterDataSource.clearSalePauses(listingOptionIds));
+
+  @override
+  Future<Either<Failure, List<PausedOptionView>>> pausedOptionsFromRaw(
+          List<Object?> raw) =>
+      _guard(() async =>
+          [for (final e in raw) pausedOptionViewFromJson(e! as Json)]);
 
   /// FEATURE_2612_04 R4
   @override

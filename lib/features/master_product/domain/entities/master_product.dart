@@ -33,6 +33,15 @@ class MasterComponent {
   final int? unitStock;
   final int shortUnits;
 
+  /// FEATURE_2612_13 / D28: the product is on actual stock.
+  final bool actualStock;
+
+  /// FEATURE_2612_13 / D2: per-seller numbers (false = integrated).
+  final bool perSeller;
+
+  /// FEATURE_2612_13 / D80 ②: per-seller numbers; empty otherwise.
+  final List<SellerStockLine> sellerStocks;
+
   const MasterComponent({
     required this.productId,
     required this.productName,
@@ -40,6 +49,9 @@ class MasterComponent {
     this.netContentUnit,
     this.unitStock,
     this.shortUnits = 0,
+    this.actualStock = false,
+    this.perSeller = false,
+    this.sellerStocks = const [],
   });
 }
 
@@ -131,6 +143,9 @@ class MasterProduct {
   final MasterStockMode stockMode;
   final int shortageUnits;
 
+  /// FEATURE_2612_13 / D73: the stored sold-out state (null = no options).
+  final MasterStockState? stockState;
+
   const MasterProduct({
     required this.id,
     required this.name,
@@ -148,6 +163,7 @@ class MasterProduct {
     this.priceRecalcFailedCount = 0,
     this.stockMode = MasterStockMode.alwaysStocked,
     this.shortageUnits = 0,
+    this.stockState,
   });
 }
 
@@ -187,44 +203,222 @@ class MasterStockResult {
   });
 }
 
-/// FEATURE_2612_03 — web `MasterUnitStockLine`.
-class MasterUnitStockLine {
-  final int productId;
-  final String? productName;
-  final int? unitStock;
-  final int? balance;
+/// FEATURE_2612_13 / D62: why a channel option is paused (server `SalePause`).
+enum SalePause {
+  masterSoldOut('MASTER_SOLD_OUT'),
+  channel('CHANNEL');
 
-  const MasterUnitStockLine({
-    required this.productId,
-    this.productName,
-    this.unitStock,
-    this.balance,
-  });
+  const SalePause(this.wire);
+
+  /// The value sent to and received from the server.
+  final String wire;
 }
 
-/// FEATURE_2612_03 — web `MasterUnitStockResponse`.
-class MasterUnitStocks {
+/// FEATURE_2612_13 / D66 — one paused channel option after a stock rise.
+class PausedOptionView {
+  final int listingOptionId;
   final int masterId;
-  final MasterStockMode stockMode;
-  final bool stockLinked;
-  final List<MasterUnitStockLine> components;
+  final String masterName;
+  final int listingId;
+  final String sellerName;
+  final String platform;
+  final String optionName;
+  final SalePause salePause;
 
-  const MasterUnitStocks({
+  const PausedOptionView({
+    required this.listingOptionId,
     required this.masterId,
-    required this.stockMode,
-    required this.stockLinked,
-    required this.components,
+    required this.masterName,
+    required this.listingId,
+    required this.sellerName,
+    required this.platform,
+    required this.optionName,
+    required this.salePause,
   });
 }
 
-/// FEATURE_2612_03 — web `MasterUnitInput` (request line).
-class MasterUnitInput {
+/// FEATURE_2612_13 / D48 · D74 — web `SoldOutPreviewResponse`.
+class SoldOutPreview {
+  final List<StockWarningLine> stockWarnings;
+  final List<RelatedMasterLine> relatedMasters;
+
+  const SoldOutPreview({
+    required this.stockWarnings,
+    required this.relatedMasters,
+  });
+}
+
+/// FEATURE_2612_13 / D48 — a product number above 0.
+class StockWarningLine {
   final int productId;
+  final String productName;
+  final String? sellerName;
   final int unitStock;
 
-  const MasterUnitInput({
+  const StockWarningLine({
     required this.productId,
+    required this.productName,
     required this.unitStock,
+    this.sellerName,
+  });
+}
+
+/// FEATURE_2612_13 / D74 · D23 — a master sharing an actual product.
+class RelatedMasterLine {
+  final int masterId;
+  final String masterName;
+  final MasterStockMode stockMode;
+  final List<String> sharedProductNames;
+  final MasterStockState? stockState;
+
+  const RelatedMasterLine({
+    required this.masterId,
+    required this.masterName,
+    required this.stockMode,
+    required this.sharedProductNames,
+    this.stockState,
+  });
+}
+
+/// FEATURE_2612_13 / D67 — web `ReleasePreviewResponse`.
+class ReleasePreview {
+  final List<ChannelPauseLine> channelPauses;
+
+  const ReleasePreview({required this.channelPauses});
+}
+
+/// FEATURE_2612_13 / D67 — a channel with 「채널 정지」 options.
+class ChannelPauseLine {
+  final int masterId;
+  final String masterName;
+  final int listingId;
+  final String sellerName;
+  final String platform;
+
+  const ChannelPauseLine({
+    required this.masterId,
+    required this.masterName,
+    required this.listingId,
+    required this.sellerName,
+    required this.platform,
+  });
+}
+
+/// FEATURE_2612_13 / D28 ~ D30 · D45 — web `ActualStockOnPreviewResponse`.
+class ActualStockOnPreview {
+  final bool stockLinked;
+  final List<ActualStockProductLine> products;
+  final List<ActualStockMasterLine> masters;
+  final List<SellerBalanceLine> sellers;
+
+  const ActualStockOnPreview({
+    required this.stockLinked,
+    required this.products,
+    required this.masters,
+    required this.sellers,
+  });
+}
+
+/// FEATURE_2612_13 — a product of the turn-on preview.
+class ActualStockProductLine {
+  final int productId;
+  final String productName;
+  final bool actualStock;
+  final bool perSeller;
+
+  const ActualStockProductLine({
+    required this.productId,
+    required this.productName,
+    required this.actualStock,
+    required this.perSeller,
+  });
+}
+
+/// FEATURE_2612_13 / D30 · D31 — a master using the product.
+class ActualStockMasterLine {
+  final int masterId;
+  final String masterName;
+  final MasterStockMode stockMode;
+  final MasterStockState? stockState;
+  final bool becomesAlwaysStocked;
+
+  const ActualStockMasterLine({
+    required this.masterId,
+    required this.masterName,
+    required this.stockMode,
+    required this.becomesAlwaysStocked,
+    this.stockState,
+  });
+}
+
+/// FEATURE_2612_13 / D45 · D80 ① — a seller's ledger balance.
+class SellerBalanceLine {
+  final int sellerId;
+  final String sellerName;
+  final int productId;
+  final int onHand;
+
+  const SellerBalanceLine({
+    required this.sellerId,
+    required this.sellerName,
+    required this.productId,
+    required this.onHand,
+  });
+}
+
+/// FEATURE_2612_13 / D31 — web `ActualStockOffPreviewResponse`.
+class ActualStockOffPreview {
+  final List<ActualStockMasterLine> masters;
+
+  const ActualStockOffPreview({required this.masters});
+}
+
+/// FEATURE_2612_13 / D32 — web `ProductActualStockResponse`.
+class ProductActualStock {
+  final int productId;
+  final String productName;
+  final bool actualStock;
+  final bool perSeller;
+  final String? actualStockSince;
+  final int? unitStock;
+  final List<SellerStockLine> sellerStocks;
+  final List<ActualStockMasterLine> masters;
+
+  const ProductActualStock({
+    required this.productId,
+    required this.productName,
+    required this.actualStock,
+    required this.perSeller,
+    required this.sellerStocks,
+    required this.masters,
+    this.actualStockSince,
+    this.unitStock,
+  });
+}
+
+/// FEATURE_2612_13 / D80 ② — one seller's number.
+class SellerStockLine {
+  final int sellerId;
+  final String sellerName;
+  final int unitStock;
+
+  const SellerStockLine({
+    required this.sellerId,
+    required this.sellerName,
+    required this.unitStock,
+  });
+}
+
+/// FEATURE_2612_13 / D45 — a counted number (request line).
+class ActualStockCount {
+  final int productId;
+  final int sellerId;
+  final int quantity;
+
+  const ActualStockCount({
+    required this.productId,
+    required this.sellerId,
+    required this.quantity,
   });
 }
 

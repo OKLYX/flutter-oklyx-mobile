@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:fpdart/fpdart.dart' show Either;
 import 'package:go_router/go_router.dart';
 
 import 'package:flutter_oklyn_mobile/config/router/routes.dart';
 import 'package:flutter_oklyn_mobile/core/di/service_locator.dart';
+import 'package:flutter_oklyn_mobile/core/error/failure.dart';
 import 'package:flutter_oklyn_mobile/features/carrier_rate/domain/entities/carrier_rate.dart';
 import 'package:flutter_oklyn_mobile/features/carrier_rate/domain/usecases/get_carrier_rates_usecase.dart';
 import 'package:flutter_oklyn_mobile/features/marketplace_account/domain/entities/marketplace_account.dart';
@@ -45,7 +47,8 @@ import 'package:flutter_oklyn_mobile/features/master_product/presentation/widget
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/master_tags_panel.dart';
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/product_relation_panel.dart';
 import '../widgets/release_mode_sheet.dart';
-import '../widgets/unit_stock_sheet.dart';
+import '../widgets/release_confirm_sheet.dart';
+import '../widgets/sold_out_confirm_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/info_bubble_icon.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
@@ -1143,21 +1146,16 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   // FEATURE_2612_03 / D12 · E1 — header [품절 처리] for this master.
   Future<void> _handleSoldOut() async {
-    final ok = await showAppConfirmDialog(
-      context,
-      title: '품절 처리',
-      message: soldOutConfirmMessage([_master!]),
-      confirmText: '품절 처리',
-      isDangerous: true,
-    );
-    if (!ok || !mounted) {
+    final ids = await showSoldOutConfirmSheet(context,
+        masters: [_master!], showRelated: true);
+    if (ids == null || !mounted) {
       return;
     }
     setState(() {
       _stockBusy = true;
       _error = '';
     });
-    final result = await _useCase.soldOut([_id]);
+    final result = await _useCase.soldOut(ids);
     if (!mounted) {
       return;
     }
@@ -1172,51 +1170,48 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     }
   }
 
-  // FEATURE_2612_04 / D6 — the mode sheet first: 「상시 입고」 = E2,
-  // 「실제 재고」 = unit stock sheet → E4 with release (D14); 409 → D25.
+  // FEATURE_2612_13 / D51 · R16: alwaysStocked releases at once (E2);
+  // actual picks 「실제 재고」 (E2) or 「상시 입고」 (turn its actual
+  // products off, E11).
   Future<void> _handleRelease() async {
-    final mode = await showReleaseModeSheet(context,
-        current: _master!.stockMode);
-    if (mode == null || !mounted) {
+    final master = _master!;
+    if (master.stockMode == MasterStockMode.alwaysStocked) {
+      await _runRelease(
+          () => _useCase.releaseSoldOut([_id], reviveChannelPauses: false));
       return;
     }
-    if (mode == MasterStockMode.alwaysStocked) {
-      setState(() {
-        _stockBusy = true;
-        _error = '';
-      });
-      final result = await _useCase.releaseSoldOut([_id]);
-      if (!mounted) {
-        return;
-      }
-      final failure = result.fold((f) => f, (_) => null);
-      if (failure != null) {
-        if (isStockStateChanged(failure)) {
-          await _showStaleAlert();
-        } else {
-          setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
-        }
-      } else {
-        await _showStockResults(result.toNullable()!);
-      }
-      if (mounted) {
-        setState(() => _stockBusy = false);
-      }
+    final choice = await showReleaseModeSheet(context);
+    if (choice == null || !mounted) {
       return;
     }
-    final units = await showUnitStockSheet(
-      context,
-      masterId: _id,
-      submitLabel: '품절 해제',
-    );
-    if (units == null || !mounted) {
+    final turnOff = choice == ReleaseModeChoice.turnOff;
+    final revive = await showReleaseConfirmSheet(context,
+        masters: [master], turnOffActualProducts: turnOff);
+    if (revive == null || !mounted) {
       return;
     }
+    if (turnOff) {
+      final productIds = [
+        for (final c in master.components)
+          if (c.actualStock) c.productId,
+      ];
+      await _runRelease(() => _useCase.turnOffActualStock(productIds,
+          releaseMasterId: _id, reviveChannelPauses: revive));
+      return;
+    }
+    await _runRelease(
+        () => _useCase.releaseSoldOut([_id], reviveChannelPauses: revive));
+  }
+
+  // 409 → D25 stale alert; any other failure = the page error line.
+  Future<void> _runRelease(
+    Future<Either<Failure, List<MasterStockResult>>> Function() call,
+  ) async {
     setState(() {
       _stockBusy = true;
       _error = '';
     });
-    final result = await _useCase.saveUnitStocks(_id, units, release: true);
+    final result = await call();
     if (!mounted) {
       return;
     }
@@ -1228,7 +1223,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
         setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
       }
     } else {
-      await _showStockResults([result.toNullable()!]);
+      await _showStockResults(result.toNullable()!);
     }
     if (mounted) {
       setState(() => _stockBusy = false);
@@ -1534,8 +1529,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
   }
 
   Widget _buildHeadButtons(BuildContext context) {
-    final masterSoldOut = _master != null &&
-        soldOutStateOf(_master!.options) == MasterSoldOutState.soldOut;
+    final masterSoldOut = _master?.stockState == MasterStockState.soldOut;
     final stockAction = masterSoldOut ? _handleRelease : _handleSoldOut;
     final scheme = Theme.of(context).colorScheme;
     final preview = _syncPreview;

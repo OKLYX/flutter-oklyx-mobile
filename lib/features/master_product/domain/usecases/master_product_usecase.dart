@@ -544,32 +544,79 @@ class MasterProductUseCase {
           List<int> masterIds) =>
       repository.soldOut(masterIds);
 
-  /// FEATURE_2612_03 E2
-  Future<Either<Failure, List<MasterStockResult>>> releaseSoldOut(
+  /// FEATURE_2612_13 E1P
+  Future<Either<Failure, SoldOutPreview>> soldOutPreview(
           List<int> masterIds) =>
-      repository.releaseSoldOut(masterIds);
+      repository.soldOutPreview(masterIds);
 
-  /// FEATURE_2612_03 E3
-  Future<Either<Failure, MasterUnitStocks>> getUnitStocks(int id) =>
-      repository.getUnitStocks(id);
+  /// FEATURE_2612_03 E2 · FEATURE_2612_13 D67
+  Future<Either<Failure, List<MasterStockResult>>> releaseSoldOut(
+          List<int> masterIds,
+          {required bool reviveChannelPauses}) =>
+      repository.releaseSoldOut(masterIds,
+          reviveChannelPauses: reviveChannelPauses);
 
-  /// FEATURE_2612_03 E4
-  Future<Either<Failure, MasterStockResult>> saveUnitStocks(
-          int id, List<MasterUnitInput> units,
-          {required bool release}) =>
-      repository.saveUnitStocks(id, units, release: release);
+  /// FEATURE_2612_13 E2P
+  Future<Either<Failure, ReleasePreview>> releasePreview(
+          List<int> masterIds) =>
+      repository.releasePreview(masterIds);
 
-  /// FEATURE_2612_03 E5
-  Future<Either<Failure, MasterStockResult>> changeStockMode(
-          int id, MasterStockMode mode,
-          {List<MasterUnitInput>? units}) =>
-      repository.changeStockMode(id, mode, units: units);
-
-  /// FEATURE_2612_03 E6
+  /// FEATURE_2612_03 E6 (FEATURE_2612_13: no body)
   Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
-          int id, int listingId,
-          {List<MasterUnitInput>? units}) =>
-      repository.releaseChannelSoldOut(id, listingId, units: units);
+          int id, int listingId) =>
+      repository.releaseChannelSoldOut(id, listingId);
+
+  /// FEATURE_2612_13 E7
+  Future<Either<Failure, MasterStockResult>> pauseChannel(
+          int id, int listingId) =>
+      repository.pauseChannel(id, listingId);
+
+  /// FEATURE_2612_13 E8
+  Future<Either<Failure, ActualStockOnPreview>> actualStockOnPreview(
+          List<int> productIds) =>
+      repository.actualStockOnPreview(productIds);
+
+  /// FEATURE_2612_13 E9
+  Future<Either<Failure, List<MasterStockResult>>> turnOnActualStock(
+          List<int> productIds,
+          {required bool perSeller,
+          required List<ActualStockCount> counts}) =>
+      repository.turnOnActualStock(productIds,
+          perSeller: perSeller, counts: counts);
+
+  /// FEATURE_2612_13 E10
+  Future<Either<Failure, ActualStockOffPreview>> actualStockOffPreview(
+          List<int> productIds) =>
+      repository.actualStockOffPreview(productIds);
+
+  /// FEATURE_2612_13 E11
+  Future<Either<Failure, List<MasterStockResult>>> turnOffActualStock(
+          List<int> productIds,
+          {required bool reviveChannelPauses, int? releaseMasterId}) =>
+      repository.turnOffActualStock(productIds,
+          releaseMasterId: releaseMasterId,
+          reviveChannelPauses: reviveChannelPauses);
+
+  /// FEATURE_2612_13 E12
+  Future<Either<Failure, ProductActualStock>> getProductActualStock(
+          int productId) =>
+      repository.getProductActualStock(productId);
+
+  /// FEATURE_2612_13 E13
+  Future<Either<Failure, List<MasterStockResult>>> changeActualStockMethod(
+          int productId,
+          {required bool perSeller}) =>
+      repository.changeActualStockMethod(productId, perSeller: perSeller);
+
+  /// FEATURE_2612_13 E14
+  Future<Either<Failure, List<MasterStockResult>>> clearSalePauses(
+          List<int> listingOptionIds) =>
+      repository.clearSalePauses(listingOptionIds);
+
+  /// FEATURE_2612_13 / D66 — typed lines of a raw `pausedOptions` list.
+  Future<Either<Failure, List<PausedOptionView>>> pausedOptionsFromRaw(
+          List<Object?> raw) =>
+      repository.pausedOptionsFromRaw(raw);
 
   /// FEATURE_2612_04 R4
   Future<Either<Failure, MasterStockStateCounts>> getStockStateCounts(

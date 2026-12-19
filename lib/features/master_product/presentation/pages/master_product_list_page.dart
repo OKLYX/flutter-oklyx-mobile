@@ -21,6 +21,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_busy_label.dart';
 import '../logic/master_stock_format.dart';
 import '../widgets/master_section_bar.dart';
 import '../widgets/master_stock_badges.dart';
+import '../widgets/release_confirm_sheet.dart';
+import '../widgets/sold_out_confirm_sheet.dart';
 
 /// Master product list (FEATURE_2609_80 / 04 — web `master-products/components/MasterProductList.tsx`
 /// + `MasterProductSearchCard.tsx` + `masterListQuery.ts` @09208a0).
@@ -229,21 +231,16 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
 
   Future<void> _handleSoldOut() async {
     final chosen = _masters.where((m) => _selected.contains(m.id)).toList();
-    final ok = await showAppConfirmDialog(
-      context,
-      title: '품절 처리',
-      message: soldOutConfirmMessage(chosen),
-      confirmText: '품절 처리',
-      isDangerous: true,
-    );
-    if (!ok || !mounted) {
+    final ids = await showSoldOutConfirmSheet(context,
+        masters: chosen, showRelated: false);
+    if (ids == null || !mounted) {
       return;
     }
     setState(() {
       _stockBusy = true;
       _error = '';
     });
-    final result = await _useCase.soldOut(_selectedIds);
+    final result = await _useCase.soldOut(ids);
     if (!mounted) {
       return;
     }
@@ -257,23 +254,21 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
     }
   }
 
-  /// FEATURE_2612_04 / D17 · D25: confirm first; a 409 shows the reload alert.
+  /// FEATURE_2612_04 / D17 · D25 · FEATURE_2612_13 / D52 · D67: confirm
+  /// sheet first; a 409 shows the reload alert.
   Future<void> _handleRelease() async {
     final chosen = _masters.where((m) => _selected.contains(m.id)).toList();
-    final ok = await showAppConfirmDialog(
-      context,
-      title: '품절 해제',
-      message: releaseConfirmMessage(chosen),
-      confirmText: '품절 해제',
-    );
-    if (!ok || !mounted) {
+    final revive = await showReleaseConfirmSheet(context,
+        masters: chosen, turnOffActualProducts: false);
+    if (revive == null || !mounted) {
       return;
     }
     setState(() {
       _stockBusy = true;
       _error = '';
     });
-    final result = await _useCase.releaseSoldOut(_selectedIds);
+    final result = await _useCase.releaseSoldOut(_selectedIds,
+        reviveChannelPauses: revive);
     if (!mounted) {
       return;
     }
@@ -475,7 +470,7 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
                       const SizedBox(height: 4),
                       MasterStockBadges(
                         stockMode: m.stockMode,
-                        options: m.options,
+                        stockState: m.stockState,
                         shortageUnits: m.shortageUnits,
                       ),
                     ],
