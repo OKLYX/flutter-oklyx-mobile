@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,6 +18,7 @@ import '../bloc/elevenst_order_action_bloc.dart';
 import '../bloc/elevenst_order_action_event.dart';
 import '../bloc/elevenst_order_action_state.dart';
 import 'extra_invoice_field.dart';
+import 'order_cancel_sold_out_ask.dart';
 import 'order_next_step_card.dart';
 
 /// Today + [days] as 'yyyy-MM-dd' in KST — 11st reads every date in KST (D32).
@@ -108,6 +111,12 @@ class _ElevenstSaleRefusalSectionState
         final refusal = state.saleRefusal!;
         if (refusal.cancelled.isNotEmpty) {
           showSuccessToast(context, _sentMessage);
+          final code = _reasonCode;
+          if (code != null &&
+              isSoldOutCancelReason(widget.order.platform, code)) {
+            unawaited(askMasterSoldOutAfterCancel(context,
+                orderLineId: widget.order.id));
+          }
         } else if (refusal.failed.isNotEmpty) {
           // 11st's own code and wording, as given (D61).
           final failed = refusal.failed.first;

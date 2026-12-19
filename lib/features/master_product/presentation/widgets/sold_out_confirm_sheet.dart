@@ -14,7 +14,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 /// web twin `SoldOutConfirmDialog`.
 ///
 /// **Purpose**: warn about stock still left (D48), summarize the sold-out
-/// and, on the master screen, offer the other masters sharing the actual
+/// and, on the master detail and the order detail (FEATURE_2612_12 / D28),
+/// offer the other masters sharing the actual
 /// products (「이 상품들도 품절할까요?」).
 /// **File**: lib/features/master_product/presentation/widgets/
 ///   sold_out_confirm_sheet.dart
@@ -28,20 +29,27 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 ///     masters: [master], showRelated: true);
 /// final bulk = await showSoldOutConfirmSheet(context,
 ///     masters: chosen, showRelated: false);
+/// final ask = await showSoldOutConfirmSheet(context,
+///     masters: [master], showRelated: true, question: q);
 /// if (ids != null) { /* soldOut(ids) */ }
 /// ```
 ///
 /// ⚠️ A master already sold out shows 「품절」 and cannot be checked (D74).
+/// ⚠️ The order detail passes [question] (FEATURE_2612_12 / D3 · D28).
 /// ❌ Do not call E1 here — the caller saves and shows the result.
 Future<List<int>?> showSoldOutConfirmSheet(
   BuildContext context, {
   required List<MasterProduct> masters,
   required bool showRelated,
+  String? question,
 }) =>
     showAppSheet<List<int>>(
       context,
-      builder: (_) =>
-          SoldOutConfirmSheet(masters: masters, showRelated: showRelated),
+      builder: (_) => SoldOutConfirmSheet(
+        masters: masters,
+        showRelated: showRelated,
+        question: question,
+      ),
     );
 
 /// Body of [showSoldOutConfirmSheet] — open it through that function.
@@ -49,9 +57,14 @@ class SoldOutConfirmSheet extends StatefulWidget {
   final List<MasterProduct> masters;
   final bool showRelated;
 
+  /// FEATURE_2612_12 / D3 · D28: the question line on top; set = opened
+  /// from the order detail (the buttons stay 「취소」 · 「품절 처리」).
+  final String? question;
+
   const SoldOutConfirmSheet({
     required this.masters,
     required this.showRelated,
+    this.question,
     super.key,
   });
 
@@ -132,6 +145,13 @@ class _SoldOutConfirmSheetState extends State<SoldOutConfirmSheet> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              if (widget.question != null) ...[
+                Text(
+                  widget.question!,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (warning != null) ...[
                 Text(warning, style: TextStyle(color: scheme.error)),
                 const SizedBox(height: 12),

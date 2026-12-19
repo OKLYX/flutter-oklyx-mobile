@@ -64,6 +64,7 @@ class OrderDetailModel extends OrderDetail {
               .toList()
           : const [],
       unexpandedReason: json['unexpandedReason'] as String?,
+      masterStockState: json['masterStockState'] as String?,
     );
   }
 
