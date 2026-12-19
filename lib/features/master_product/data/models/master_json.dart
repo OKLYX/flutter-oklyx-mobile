@@ -92,6 +92,9 @@ MasterProduct masterProductFromJson(Json j) => MasterProduct(
       stockMode: masterStockModeFromWire(j['stockMode']),
       shortageUnits: _intN(j['shortageUnits']) ?? 0,
       stockState: masterStockStateFromWire(j['stockState']),
+      cancelRequestedAccountIds:
+          (j['cancelRequestedAccountIds'] as List?)?.map(_int).toList() ??
+              const <int>[],
     );
 
 // ── FEATURE_2612_03 stock mode · sold-out ────────────────────────────────

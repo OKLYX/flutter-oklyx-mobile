@@ -289,3 +289,7 @@ String pausedOptionsQuestion(List<PausedOptionView> options) {
       .join(', ');
   return '이 물품을 쓰는 옵션 중 정지된 것: $names — 다시 팔까요?';
 }
+
+/// FEATURE_2612_12 / D30 · T7: the tag on a master detail account row with
+/// a seller cancel the order sync has not read yet.
+const String kOrderCancelRequestedTag = '주문 취소 요청 완료';
