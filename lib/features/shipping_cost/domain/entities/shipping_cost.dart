@@ -6,7 +6,8 @@ class ShippingCostCounts {
   /// Packed parcels, unknown-amount ones included.
   final int packedCount;
 
-  /// Sum of the rounded 「등록 단가 × 1.1」 of the packed parcels (won).
+  /// Sum of the rounded registered cost of the packed parcels (won) — with
+  /// VAT while 「택배비에 부가세 10% 더하기」 is on (FEATURE_2612_10 D9).
   final num amount;
 
   /// Packed parcels whose amount could not be picked (D7).
