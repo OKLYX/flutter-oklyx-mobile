@@ -42,3 +42,8 @@ List<SellerStockRow> sellerStockRows(
         ),
   ];
 }
+
+/// 「전체 재고」 — the sum of the lines shown, the 「판매자 미정」 line included
+/// (FEATURE_2612_15 / D3).
+int sellerStockTotal(List<SellerStockRow> rows) =>
+    rows.fold(0, (sum, row) => sum + row.onHand);

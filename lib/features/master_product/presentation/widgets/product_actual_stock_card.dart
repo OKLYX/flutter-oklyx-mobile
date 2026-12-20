@@ -27,14 +27,16 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_card.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/app_confirm_dialog.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
 
-/// Product detail 「재고」 card — ledger balance per seller with [조정]
-/// (FEATURE_2612_14 / D1 · D3 · D14), and actual stock: turn on (E8 · E9),
-/// switch method (E13), turn off (E10 · E11) (FEATURE_2612_13 / D29 · D31 ·
-/// D34).
+/// Product detail 「재고」 card — the stock mode with the button to the other
+/// mode (FEATURE_2612_15 / D1 · D2), the total and the ledger balance per
+/// seller with [조정] (FEATURE_2612_14 / D1 · D3 · D14), and actual stock: turn
+/// on (E8 · E9), switch method (E13), turn off (E10 · E11) (FEATURE_2612_13 /
+/// D29 · D31 · D34).
 ///
-/// **Purpose**: shows the ledger balance of every seller — for every product,
-/// actual stock or not — and records an adjustment (+n / -n) on a seller
-/// line. For an actual stock product it also shows 「팔 수 있는 수량」 (one
+/// **Purpose**: names the stock mode of the product and puts the button to the
+/// other mode next to it; shows the ledger balance of every seller — for every
+/// product, actual stock or not — and records an adjustment (+n / -n) on a
+/// seller line. For an actual stock product it also shows 「팔 수 있는 수량」 (one
 /// total or one line per seller) and the masters using it, and it turns
 /// actual stock on, switches the method or turns it off — web twin of the
 /// product detail stock card.
@@ -48,8 +50,11 @@ import 'package:flutter_oklyn_mobile/shared/widgets/result_toast.dart';
 ///
 /// ⚠️ Loads on its own — a failed load hides only this card's body, not the
 ///    product detail.
+/// ⚠️ The mode shown is the product's own actualStock, not a master's
+///    stockMode.
 /// ❌ Do not compute stock numbers here — show ProductActualStock as sent, and
 ///    the seller lines as the ledger balance (StockBalance) as sent.
+///    「전체 재고」 is only the sum of the lines shown (sellerStockTotal).
 class ProductActualStockCard extends StatefulWidget {
   final int productId;
 
@@ -61,6 +66,9 @@ class ProductActualStockCard extends StatefulWidget {
 }
 
 class _ProductActualStockCardState extends State<ProductActualStockCard> {
+  /// The turn-off button and its confirm button (FEATURE_2612_15 / D2).
+  static const String _turnOffLabel = '상시 입고 모드로 관리';
+
   final MasterProductUseCase _useCase = getIt<MasterProductUseCase>();
   final GetBalancesUseCase _balancesUseCase = getIt<GetBalancesUseCase>();
   final GetSellersUseCase _sellersUseCase = getIt<GetSellersUseCase>();
@@ -140,7 +148,7 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
     setState(() => _busy = false);
     final movement = res.fold<StockMovement?>(
       (f) {
-        showErrorToast(context, failureText(f, '재고 기록에 실패했습니다.'));
+        showErrorToast(context, failureText(f, '재고 반영에 실패했습니다.'));
         return null;
       },
       (m) => m,
@@ -149,7 +157,7 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
       return;
     }
     setState(() => _openSellerId = null);
-    showSuccessToast(context, '조정 기록했습니다');
+    showSuccessToast(context, '조정 반영했습니다');
     await _load();
     if (!mounted) {
       return;
@@ -255,7 +263,7 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
           else
             _masterLine(m),
       ].join('\n'),
-      confirmText: '실제 재고 끄기',
+      confirmText: _turnOffLabel,
       isDangerous: true,
     );
     if (!mounted) {
@@ -306,6 +314,8 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
           if (data == null && _error.isEmpty)
             const AppBusyLabel('불러오는 중...'),
           if (data != null) ...[
+            _buildModeRow(data),
+            const SizedBox(height: 12),
             ProductSellerStockList(
               rows: _rows,
               openSellerId: _openSellerId,
@@ -313,13 +323,7 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
               onToggle: _handleAdjustToggle,
               onSubmit: _handleAdjust,
             ),
-            const SizedBox(height: 12),
           ],
-          if (data != null && !data.actualStock)
-            OutlinedButton(
-              onPressed: _busy ? null : _handleTurnOn,
-              child: const Text('실제 재고로 관리'),
-            ),
           if (data != null && data.actualStock) ..._onBody(context, data),
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -330,9 +334,34 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
     );
   }
 
+  Widget _buildModeRow(ProductActualStock data) => Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            data.actualStock
+                ? '재고 관리 모드 : 실재고 관리중'
+                : '재고 관리 모드 : 상시 입고 가능',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          if (data.actualStock)
+            OutlinedButton(
+              onPressed: _busy ? null : _handleTurnOff,
+              child: const Text(_turnOffLabel),
+            )
+          else
+            OutlinedButton(
+              onPressed: _busy ? null : _handleTurnOn,
+              child: const Text('실제 재고로 관리'),
+            ),
+        ],
+      );
+
   List<Widget> _onBody(BuildContext context, ProductActualStock data) {
     const subTitleStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
     return [
+      const SizedBox(height: 12),
       SegmentedButton<bool>(
         segments: const [
           ButtonSegment(value: false, label: Text('판매자 통합')),
@@ -369,11 +398,6 @@ class _ProductActualStockCardState extends State<ProductActualStockCard> {
             ),
           ),
       ],
-      const SizedBox(height: 12),
-      OutlinedButton(
-        onPressed: _busy ? null : _handleTurnOff,
-        child: const Text('실제 재고 끄기'),
-      ),
     ];
   }
 }
