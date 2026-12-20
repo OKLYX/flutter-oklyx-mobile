@@ -13,11 +13,13 @@ enum MasterStockMode {
   final String wire;
 }
 
-/// FEATURE_2612_04 / R1: master sold-out state (server `MasterStockState`).
+/// FEATURE_2612_04 / R1 · FEATURE_2612_17 / D8: master state (server
+/// `MasterStockState`).
 enum MasterStockState {
   inStock('IN_STOCK'),
   partial('PARTIAL'),
-  soldOut('SOLD_OUT');
+  soldOut('SOLD_OUT'),
+  stopped('STOPPED');
 
   const MasterStockState(this.wire);
 
@@ -143,8 +145,8 @@ class MasterProduct {
   final MasterStockMode stockMode;
   final int shortageUnits;
 
-  /// FEATURE_2612_16 / D9: the sold-out state the server computes from the
-  /// stored column and the channels.
+  /// FEATURE_2612_16 / D9 · FEATURE_2612_17 / D8: the state the server
+  /// computes — stopped first, then the stored column and the channels.
   final MasterStockState? stockState;
 
   /// FEATURE_2612_16 / D6: channels of a PARTIAL master with a sold-out option
@@ -474,12 +476,14 @@ class MasterStockStateCounts {
   final int inStock;
   final int partial;
   final int soldOut;
+  final int stopped;
 
   const MasterStockStateCounts({
     required this.all,
     required this.inStock,
     required this.partial,
     required this.soldOut,
+    required this.stopped,
   });
 }
 

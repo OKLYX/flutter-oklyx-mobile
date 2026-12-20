@@ -310,6 +310,24 @@ class MasterProductRemoteDataSource {
     return releasePreviewFromJson(data as Json);
   }
 
+  /// FEATURE_2612_17 / D3
+  Future<List<MasterStockResult>> stopSale(List<int> masterIds) async {
+    final data = await api.post('/api/admin/master-products/sale-stop',
+        body: {'masterIds': masterIds});
+    return masterStockBatchFromJson(data as Json);
+  }
+
+  /// FEATURE_2612_17 / D5
+  Future<List<MasterStockResult>> resumeSale(List<int> masterIds,
+      {required bool reviveChannelPauses}) async {
+    final data =
+        await api.post('/api/admin/master-products/sale-resume', body: {
+      'masterIds': masterIds,
+      'reviveChannelPauses': reviveChannelPauses,
+    });
+    return masterStockBatchFromJson(data as Json);
+  }
+
   /// FEATURE_2612_03 E6 (FEATURE_2612_13: no body)
   Future<MasterStockResult> releaseChannelSoldOut(
       int id, int listingId) async {
@@ -356,11 +374,15 @@ class MasterProductRemoteDataSource {
 
   /// FEATURE_2612_13 E11
   Future<List<MasterStockResult>> turnOffActualStock(List<int> productIds,
-      {required bool reviveChannelPauses, int? releaseMasterId}) async {
+      {required bool reviveChannelPauses,
+      int? releaseMasterId,
+      MasterStockState? releaseMasterState}) async {
     final data = await api.post('/api/admin/actual-stock/off', body: {
       'productIds': productIds,
       if (releaseMasterId != null) 'releaseMasterId': releaseMasterId,
       'reviveChannelPauses': reviveChannelPauses,
+      if (releaseMasterState != null)
+        'releaseMasterState': releaseMasterState.wire,
     });
     return masterStockBatchFromJson(data as Json);
   }

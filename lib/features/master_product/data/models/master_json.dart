@@ -261,6 +261,7 @@ MasterStockStateCounts masterStockStateCountsFromJson(Json j) =>
       inStock: _int(j['inStock']),
       partial: _int(j['partial']),
       soldOut: _int(j['soldOut']),
+      stopped: _int(j['stopped']),
     );
 
 MasterProductPage masterProductPageFromJson(Json j) => MasterProductPage(

@@ -34,7 +34,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 /// if (ids != null) { /* soldOut(ids) */ }
 /// ```
 ///
-/// ⚠️ A master already sold out shows 「품절」 and cannot be checked (D74).
+/// ⚠️ A master already sold out or stopped cannot be checked (D74 ·
+///    FEATURE_2612_17 / D12).
 /// ⚠️ The order detail passes [question] (FEATURE_2612_12 / D3 · D28).
 /// ❌ Do not call E1 here — the caller saves and shows the result.
 Future<List<int>?> showSoldOutConfirmSheet(
@@ -205,14 +206,15 @@ class _SoldOutConfirmSheetState extends State<SoldOutConfirmSheet> {
 
   Widget _relatedRow(BuildContext context, RelatedMasterLine r) {
     final scheme = Theme.of(context).colorScheme;
-    final soldOut = r.stockState == MasterStockState.soldOut;
+    final locked = r.stockState == MasterStockState.soldOut ||
+        r.stockState == MasterStockState.stopped;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Checkbox(
           value: _checked.contains(r.masterId),
           onChanged:
-              soldOut ? null : (v) => _toggle(r.masterId, on: v ?? false),
+              locked ? null : (v) => _toggle(r.masterId, on: v ?? false),
         ),
         Expanded(
           child: Padding(

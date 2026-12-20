@@ -657,6 +657,20 @@ class MasterProductRepositoryImpl implements MasterProductRepository {
           List<int> masterIds) =>
       _guard(() => masterDataSource.releasePreview(masterIds));
 
+  /// FEATURE_2612_17 / D3
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> stopSale(
+          List<int> masterIds) =>
+      _guard(() => masterDataSource.stopSale(masterIds));
+
+  /// FEATURE_2612_17 / D5
+  @override
+  Future<Either<Failure, List<MasterStockResult>>> resumeSale(
+          List<int> masterIds,
+          {required bool reviveChannelPauses}) =>
+      _guard(() => masterDataSource.resumeSale(masterIds,
+          reviveChannelPauses: reviveChannelPauses));
+
   @override
   Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
           int id, int listingId) =>
@@ -688,10 +702,13 @@ class MasterProductRepositoryImpl implements MasterProductRepository {
   @override
   Future<Either<Failure, List<MasterStockResult>>> turnOffActualStock(
           List<int> productIds,
-          {required bool reviveChannelPauses, int? releaseMasterId}) =>
+          {required bool reviveChannelPauses,
+          int? releaseMasterId,
+          MasterStockState? releaseMasterState}) =>
       _guard(() => masterDataSource.turnOffActualStock(productIds,
           releaseMasterId: releaseMasterId,
-          reviveChannelPauses: reviveChannelPauses));
+          reviveChannelPauses: reviveChannelPauses,
+          releaseMasterState: releaseMasterState));
 
   @override
   Future<Either<Failure, ProductActualStock>> getProductActualStock(

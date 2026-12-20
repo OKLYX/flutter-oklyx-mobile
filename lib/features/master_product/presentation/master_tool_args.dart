@@ -28,13 +28,15 @@ class ChannelOptionsArgs {
 
 /// `Routes.masterChannelStock` — result: `true` (saved).
 /// FEATURE_2612_03: [stockMode] decides the row kind · [masterSoldOut] =
-/// every master option is 0.
+/// every master option is 0 · [saleStopped] = the master is stopped
+/// (FEATURE_2612_17 / D12).
 class ChannelStockArgs {
   final int listingId;
   final String channelLabel;
   final int masterId;
   final MasterStockMode stockMode;
   final bool masterSoldOut;
+  final bool saleStopped;
 
   const ChannelStockArgs({
     required this.listingId,
@@ -42,6 +44,7 @@ class ChannelStockArgs {
     required this.masterId,
     required this.stockMode,
     required this.masterSoldOut,
+    required this.saleStopped,
   });
 }
 

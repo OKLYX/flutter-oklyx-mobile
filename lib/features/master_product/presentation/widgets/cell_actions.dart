@@ -156,6 +156,9 @@ class CellActions extends StatefulWidget {
   /// master not loaded yet → the stock item is disabled).
   final MasterStockMode? stockMode;
 
+  /// FEATURE_2612_17 / D12: the master is stopped (the stock page).
+  final bool saleStopped;
+
   const CellActions({
     required this.masterId,
     required this.listingId,
@@ -180,6 +183,7 @@ class CellActions extends StatefulWidget {
     required this.categoryBlocked,
     required this.oneOption,
     required this.stockMode,
+    required this.saleStopped,
     super.key,
   });
 
@@ -547,6 +551,7 @@ class _CellActionsState extends State<CellActions> {
         stockMode: widget.stockMode!,
         masterSoldOut: soldOutStateOf(widget.options) ==
             MasterSoldOutState.soldOut,
+        saleStopped: widget.saleStopped,
       ),
     );
     if (r == true) {

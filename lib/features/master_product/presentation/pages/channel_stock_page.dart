@@ -45,6 +45,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_state_views.dart';
 /// [이 채널 품절] (0 for every active row) · [품절 해제] = E6.
 /// FEATURE_2612_04 / D7 · D18 · D23: one button — [품절 해제] when every
 /// active row is 0 or the master is sold out, else [이 채널 품절]; 409 → D25.
+/// FEATURE_2612_17 / D12: a stopped master hides the top button and shows
+/// [kSaleStoppedMessage]; saving stock numbers stays allowed.
 class ChannelStockPage extends StatefulWidget {
   final ChannelStockArgs args;
 
@@ -73,11 +75,14 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
   MasterStockResult? _stockResult;
   // FEATURE_2612_04 / R12: refreshed by _load (args only seeds it).
   bool _masterSoldOut = false;
+  // FEATURE_2612_17 / D12: refreshed by _load (args only seeds it).
+  bool _saleStopped = false;
 
   @override
   void initState() {
     super.initState();
     _masterSoldOut = widget.args.masterSoldOut;
+    _saleStopped = widget.args.saleStopped;
     unawaited(_load());
   }
 
@@ -132,8 +137,11 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
       );
       masterRes.fold(
         (_) {},
-        (master) => _masterSoldOut =
-            soldOutStateOf(master.options) == MasterSoldOutState.soldOut,
+        (master) {
+          _masterSoldOut =
+              soldOutStateOf(master.options) == MasterSoldOutState.soldOut;
+          _saleStopped = master.stockState == MasterStockState.stopped;
+        },
       );
       _isLoading = false;
     });
@@ -283,7 +291,8 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     if (failure != null) {
       if (isStockStateChanged(failure)) {
         setState(() => _stockBusy = null);
-        await _showStaleAlert();
+        await _showStaleAlert(
+            failureText(failure, kStockStateChangedMessage));
         return;
       }
       setState(() {
@@ -330,11 +339,11 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
     await _load();
   }
 
-  Future<void> _showStaleAlert() async {
+  Future<void> _showStaleAlert(String message) async {
     await showAppConfirmDialog(
       context,
       title: '품절 해제',
-      message: kStockStateChangedMessage,
+      message: message,
       confirmText: '새로 불러오기',
       showCancel: false,
     );
@@ -457,12 +466,21 @@ class _ChannelStockPageState extends State<ChannelStockPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  OutlinedButton(
-                    onPressed: stockLocked ? null : stockAction,
-                    child: _stockBusy != null
-                        ? const AppBusyLabel('처리 중...')
-                        : Text(stockLabel),
-                  ),
+                  if (_saleStopped)
+                    Text(
+                      kSaleStoppedMessage,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: stockLocked ? null : stockAction,
+                      child: _stockBusy != null
+                          ? const AppBusyLabel('처리 중...')
+                          : Text(stockLabel),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
