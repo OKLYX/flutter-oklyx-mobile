@@ -169,7 +169,7 @@ class OrderLineMaster {
   /// `UNMAPPED_OPTION` · `NO_MASTER_OPTION` · `EMPTY_BOM`, null = linked.
   final String? unexpandedReason;
 
-  /// The master's stored sold-out state `IN_STOCK` · `PARTIAL` ·
+  /// The master's computed sold-out state `IN_STOCK` · `PARTIAL` ·
   /// `SOLD_OUT` — null when the line is not linked (FEATURE_2612_12 / D5).
   final String? masterStockState;
 

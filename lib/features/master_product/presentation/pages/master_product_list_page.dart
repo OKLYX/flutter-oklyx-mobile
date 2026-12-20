@@ -315,7 +315,7 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldWithNavBar(
-      title: '판매상품 마스터',
+      title: '판매상품 마스터 조회',
       navBarIndex: 2,
       showAppBarDrawerButton: false,
       body: AppPageBody(
@@ -440,7 +440,9 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
     );
   }
 
-  Widget _buildRow(MasterProduct m) => AppCard.row(
+  Widget _buildRow(MasterProduct m) {
+    final soldOutText = soldOutChannelsText(m.soldOutChannels);
+    return AppCard.row(
           onTap: () => context.pushNamed(
             Routes.masterProductDetail,
             pathParameters: {'id': '${m.id}'},
@@ -473,6 +475,18 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
                         stockState: m.stockState,
                         shortageUnits: m.shortageUnits,
                       ),
+                      if (soldOutText != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          soldOutText,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -486,4 +500,5 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
               ],
             ),
       );
+  }
 }
