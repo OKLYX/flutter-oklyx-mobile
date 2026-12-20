@@ -14,8 +14,9 @@ typedef SellerStockAdjustCallback = void Function(
   String reasonNote,
 );
 
-/// Seller lines of the product detail 「재고」 card, each with an [조정] form
-/// (FEATURE_2612_14 / D1 · D3 · D14).
+/// 「전체 재고」 and, indented under it, the seller lines of the product detail
+/// 「재고」 card, each with an [조정] form (FEATURE_2612_14 / D1 · D3 · D14 ·
+/// FEATURE_2612_15 / D3 · D5).
 ///
 /// **Purpose**: shows the stock ledger balance of every seller and opens the
 /// adjustment form right under the line whose [조정] was pressed. It calls no
@@ -55,21 +56,45 @@ class ProductSellerStockList extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final row in rows) ...[
-            _buildRow(context, row),
-            if (!row.undecided && row.sellerId == openSellerId)
-              _AdjustForm(
-                key: ValueKey(row.sellerId),
-                sellerId: row.sellerId,
-                busy: busy,
-                onSubmit: onSubmit,
-              ),
-          ],
-        ],
-      );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final total = sellerStockTotal(rows);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+            '전체 재고 $total개',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: total < 0 ? scheme.error : null,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final row in rows) ...[
+                _buildRow(context, row),
+                if (!row.undecided && row.sellerId == openSellerId)
+                  _AdjustForm(
+                    key: ValueKey(row.sellerId),
+                    sellerId: row.sellerId,
+                    busy: busy,
+                    onClose: () => onToggle(row.sellerId),
+                    onSubmit: onSubmit,
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildRow(BuildContext context, SellerStockRow row) {
     final scheme = Theme.of(context).colorScheme;
@@ -96,15 +121,18 @@ class ProductSellerStockList extends StatelessWidget {
   }
 }
 
-/// Quantity · reason · note · [기록] of one seller line.
+/// Quantity · reason · note · [반영] · [닫기] of one seller line, in a gray box.
+/// [닫기] drops the typed values without asking (FEATURE_2612_15 / D5).
 class _AdjustForm extends StatefulWidget {
   final int sellerId;
   final bool busy;
+  final VoidCallback onClose;
   final SellerStockAdjustCallback onSubmit;
 
   const _AdjustForm({
     required this.sellerId,
     required this.busy,
+    required this.onClose,
     required this.onSubmit,
     super.key,
   });
@@ -153,8 +181,14 @@ class _AdjustFormState extends State<_AdjustForm> {
   @override
   Widget build(BuildContext context) {
     final busy = widget.busy;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -192,12 +226,22 @@ class _AdjustFormState extends State<_AdjustForm> {
             ),
           ],
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: busy ? null : _handleSubmit,
-              child: busy ? const AppBusyLabel('기록') : const Text('기록'),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: busy ? null : _handleSubmit,
+                  child: busy
+                      ? const AppBusyLabel('반영 중...')
+                      : const Text('반영'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: busy ? null : widget.onClose,
+                child: const Text('닫기'),
+              ),
+            ],
           ),
         ],
       ),
