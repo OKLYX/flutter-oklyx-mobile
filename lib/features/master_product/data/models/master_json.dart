@@ -92,6 +92,7 @@ MasterProduct masterProductFromJson(Json j) => MasterProduct(
       stockMode: masterStockModeFromWire(j['stockMode']),
       shortageUnits: _intN(j['shortageUnits']) ?? 0,
       stockState: masterStockStateFromWire(j['stockState']),
+      soldOutChannels: _list(j['soldOutChannels'], soldOutChannelLineFromJson),
       cancelRequestedAccountIds:
           (j['cancelRequestedAccountIds'] as List?)?.map(_int).toList() ??
               const <int>[],
@@ -184,6 +185,14 @@ ChannelPauseLine channelPauseLineFromJson(Json j) => ChannelPauseLine(
       listingId: _int(j['listingId']),
       sellerName: _str(j['sellerName']),
       platform: _str(j['platform']),
+    );
+
+SoldOutChannelLine soldOutChannelLineFromJson(Json j) => SoldOutChannelLine(
+      listingId: _int(j['listingId']),
+      platform: _str(j['platform']),
+      sellerName: _str(j['sellerName']),
+      optionCount: _int(j['optionCount']),
+      soldOutOptionCount: _int(j['soldOutOptionCount']),
     );
 
 ActualStockOnPreview actualStockOnPreviewFromJson(Json j) =>
