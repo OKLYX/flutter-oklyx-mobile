@@ -22,6 +22,7 @@ import '../logic/master_stock_format.dart';
 import '../widgets/master_section_bar.dart';
 import '../widgets/master_stock_badges.dart';
 import '../widgets/release_confirm_sheet.dart';
+import '../widgets/sale_stop_confirm_sheet.dart';
 import '../widgets/sold_out_confirm_sheet.dart';
 
 /// Master product list (FEATURE_2609_80 / 04 — web `master-products/components/MasterProductList.tsx`
@@ -32,9 +33,10 @@ import '../widgets/sold_out_confirm_sheet.dart';
 /// - The search term is committed by the keyboard search key (no query per keystroke — same as the web).
 /// - Sort changes re-query immediately. No page-size picker — infinite scroll, 25 per page (PLAN R-c).
 /// - Tapping a row opens the detail. The only row action is [삭제] (hard delete, confirm dialog D32).
-/// - FEATURE_2612_03 · 2612_04: row checkboxes; the stock tab decides the
-///   bulk button — 「판매 중」 · 「일부 품절」 [품절 처리], 「품절」 [품절 해제],
-///   「전체」 none (D3); loaded rows only (D6 · D7).
+/// - FEATURE_2612_03 · 2612_04 · 2612_17: row checkboxes; the stock tab
+///   decides the bulk buttons — 「판매 중」 · 「일부 품절」 [품절 처리]
+///   [판매 중지], 「품절」 [품절 해제] [판매 중지], 「판매 중지」 [판매 재개],
+///   「전체」 none (D6 · D11); loaded rows only.
 /// ❌ No [마스터 추가] button on the list (same as the web — the entry is the drawer).
 class MasterProductListPage extends StatefulWidget {
   const MasterProductListPage({super.key});
@@ -256,10 +258,12 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
 
   /// FEATURE_2612_04 / D17 · D25 · FEATURE_2612_13 / D52 · D67: confirm
   /// sheet first; a 409 shows the reload alert.
+  /// The 「판매 중지」 tab resumes instead (FEATURE_2612_17 / D19).
   Future<void> _handleRelease() async {
+    final resume = _stockState == MasterStockState.stopped;
     final chosen = _masters.where((m) => _selected.contains(m.id)).toList();
     final revive = await showReleaseConfirmSheet(context,
-        masters: chosen, turnOffActualProducts: false);
+        masters: chosen, turnOffActualProducts: false, resume: resume);
     if (revive == null || !mounted) {
       return;
     }
@@ -267,17 +271,24 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
       _stockBusy = true;
       _error = '';
     });
-    final result = await _useCase.releaseSoldOut(_selectedIds,
-        reviveChannelPauses: revive);
+    final result = resume
+        ? await _useCase.resumeSale(_selectedIds, reviveChannelPauses: revive)
+        : await _useCase.releaseSoldOut(_selectedIds,
+            reviveChannelPauses: revive);
     if (!mounted) {
       return;
     }
     await result.fold(
       (f) async {
         if (isStockStateChanged(f)) {
-          await _showStaleAlert();
+          await _showStaleAlert(
+            title: releaseActionLabel(resume: resume),
+            message:
+                resume ? kSaleStatusChangedMessage : kStockStateChangedMessage,
+          );
         } else {
-          setState(() => _error = failureText(f, '품절 해제에 실패했습니다.'));
+          setState(() => _error = failureText(
+              f, '${releaseActionLabel(resume: resume)}에 실패했습니다.'));
         }
       },
       _showResults,
@@ -287,11 +298,48 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
     }
   }
 
-  Future<void> _showStaleAlert() async {
+  /// FEATURE_2612_17 / D14 · D16: confirm sheet first; a 409 shows the
+  /// reload alert.
+  Future<void> _handleSaleStop() async {
+    final chosen = _masters.where((m) => _selected.contains(m.id)).toList();
+    final ok = await showSaleStopConfirmSheet(context, masters: chosen);
+    if (ok != true || !mounted) {
+      return;
+    }
+    setState(() {
+      _stockBusy = true;
+      _error = '';
+    });
+    final result = await _useCase.stopSale(_selectedIds);
+    if (!mounted) {
+      return;
+    }
+    await result.fold(
+      (f) async {
+        if (isStockStateChanged(f)) {
+          await _showStaleAlert(
+            title: '판매 중지',
+            message: kSaleStatusChangedMessage,
+          );
+        } else {
+          setState(() => _error = failureText(f, '판매 중지에 실패했습니다.'));
+        }
+      },
+      _showResults,
+    );
+    if (mounted) {
+      setState(() => _stockBusy = false);
+    }
+  }
+
+  Future<void> _showStaleAlert({
+    required String title,
+    required String message,
+  }) async {
     await showAppConfirmDialog(
       context,
-      title: '품절 해제',
-      message: kStockStateChangedMessage,
+      title: title,
+      message: message,
       confirmText: '새로 불러오기',
       showCancel: false,
     );
@@ -405,6 +453,7 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
   Widget _buildBulkBar() {
     final allChecked = _masters.every((m) => _selected.contains(m.id));
     final disabled = _selected.isEmpty || _stockBusy;
+    final stopped = _stockState == MasterStockState.stopped;
     return AppCard(
       child: Wrap(
         spacing: 8,
@@ -428,12 +477,17 @@ class _MasterProductListPageState extends State<MasterProductListPage> {
                   ? const AppBusyLabel('처리 중...')
                   : const Text('품절 처리'),
             ),
-          if (_stockState == MasterStockState.soldOut)
+          if (_stockState == MasterStockState.soldOut || stopped)
             OutlinedButton(
               onPressed: disabled ? null : _handleRelease,
               child: _stockBusy
                   ? const AppBusyLabel('처리 중...')
-                  : const Text('품절 해제'),
+                  : Text(releaseActionLabel(resume: stopped)),
+            ),
+          if (_stockState != null && !stopped)
+            OutlinedButton(
+              onPressed: disabled ? null : _handleSaleStop,
+              child: const Text('판매 중지'),
             ),
         ],
       ),

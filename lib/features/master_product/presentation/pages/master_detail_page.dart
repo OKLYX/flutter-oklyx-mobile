@@ -50,6 +50,7 @@ import 'package:flutter_oklyn_mobile/features/master_product/presentation/widget
 import 'package:flutter_oklyn_mobile/features/master_product/presentation/widgets/product_relation_panel.dart';
 import '../widgets/release_mode_sheet.dart';
 import '../widgets/release_confirm_sheet.dart';
+import '../widgets/sale_stop_confirm_sheet.dart';
 import '../widgets/sold_out_confirm_sheet.dart';
 import 'package:flutter_oklyn_mobile/shared/themes/app_colors.dart';
 import 'package:flutter_oklyn_mobile/shared/widgets/info_bubble_icon.dart';
@@ -283,7 +284,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   bool _isApplyingNames = false;
   bool _isDeleting = false;
-  // FEATURE_2612_03 · 2612_04: the one header sold-out button runs (D5).
+  // FEATURE_2612_03 · 2612_04 · 2612_17: a header stock button runs (D11).
   bool _stockBusy = false;
 
   // ---- Section state (PLAN R-f · R9) ----
@@ -296,6 +297,9 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
   final Set<String> _visitedTabs = {};
 
   int get _id => widget.masterId;
+
+  // FEATURE_2612_17 / D11: the master is stopped.
+  bool get _saleStopped => _master?.stockState == MasterStockState.stopped;
 
   // Mixed composition = 2+ component kinds (backend 63 mirror). Read by the
   // option picker (FEATURE_2610_36 / D14); the Coupang attribute fields no
@@ -1179,21 +1183,27 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   // FEATURE_2612_13 / D51 · R16: alwaysStocked releases at once (E2);
   // actual picks 「실제 재고」 (E2) or 「상시 입고」 (turn its actual
-  // products off, E11).
+  // products off, E11). A stopped master takes the same path through
+  // resumeSale (FEATURE_2612_17 / D19).
   Future<void> _handleRelease() async {
+    final resume = _saleStopped;
     final master = _master!;
     if (master.stockMode == MasterStockMode.alwaysStocked) {
       await _runRelease(
-          () => _useCase.releaseSoldOut([_id], reviveChannelPauses: false));
+        () => resume
+            ? _useCase.resumeSale([_id], reviveChannelPauses: false)
+            : _useCase.releaseSoldOut([_id], reviveChannelPauses: false),
+        resume: resume,
+      );
       return;
     }
-    final choice = await showReleaseModeSheet(context);
+    final choice = await showReleaseModeSheet(context, resume: resume);
     if (choice == null || !mounted) {
       return;
     }
     final turnOff = choice == ReleaseModeChoice.turnOff;
     final revive = await showReleaseConfirmSheet(context,
-        masters: [master], turnOffActualProducts: turnOff);
+        masters: [master], turnOffActualProducts: turnOff, resume: resume);
     if (revive == null || !mounted) {
       return;
     }
@@ -1202,18 +1212,31 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
         for (final c in master.components)
           if (c.actualStock) c.productId,
       ];
-      await _runRelease(() => _useCase.turnOffActualStock(productIds,
-          releaseMasterId: _id, reviveChannelPauses: revive));
+      await _runRelease(
+        () => _useCase.turnOffActualStock(
+          productIds,
+          releaseMasterId: _id,
+          reviveChannelPauses: revive,
+          releaseMasterState:
+              resume ? MasterStockState.stopped : MasterStockState.soldOut,
+        ),
+        resume: resume,
+      );
       return;
     }
     await _runRelease(
-        () => _useCase.releaseSoldOut([_id], reviveChannelPauses: revive));
+      () => resume
+          ? _useCase.resumeSale([_id], reviveChannelPauses: revive)
+          : _useCase.releaseSoldOut([_id], reviveChannelPauses: revive),
+      resume: resume,
+    );
   }
 
   // 409 → D25 stale alert; any other failure = the page error line.
   Future<void> _runRelease(
-    Future<Either<Failure, List<MasterStockResult>>> Function() call,
-  ) async {
+    Future<Either<Failure, List<MasterStockResult>>> Function() call, {
+    required bool resume,
+  }) async {
     setState(() {
       _stockBusy = true;
       _error = '';
@@ -1225,9 +1248,46 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
     final failure = result.fold((f) => f, (_) => null);
     if (failure != null) {
       if (isStockStateChanged(failure)) {
-        await _showStaleAlert();
+        await _showStaleAlert(
+          title: releaseActionLabel(resume: resume),
+          message:
+              resume ? kSaleStatusChangedMessage : kStockStateChangedMessage,
+        );
       } else {
-        setState(() => _error = failureText(failure, '품절 해제에 실패했습니다.'));
+        setState(() => _error = failureText(
+            failure, '${releaseActionLabel(resume: resume)}에 실패했습니다.'));
+      }
+    } else {
+      await _showStockResults(result.toNullable()!);
+    }
+    if (mounted) {
+      setState(() => _stockBusy = false);
+    }
+  }
+
+  // FEATURE_2612_17 / D14 · D16: confirm sheet first; 409 → stale alert.
+  Future<void> _handleSaleStop() async {
+    final ok = await showSaleStopConfirmSheet(context, masters: [_master!]);
+    if (ok != true || !mounted) {
+      return;
+    }
+    setState(() {
+      _stockBusy = true;
+      _error = '';
+    });
+    final result = await _useCase.stopSale([_id]);
+    if (!mounted) {
+      return;
+    }
+    final failure = result.fold((f) => f, (_) => null);
+    if (failure != null) {
+      if (isStockStateChanged(failure)) {
+        await _showStaleAlert(
+          title: '판매 중지',
+          message: kSaleStatusChangedMessage,
+        );
+      } else {
+        setState(() => _error = failureText(failure, '판매 중지에 실패했습니다.'));
       }
     } else {
       await _showStockResults(result.toNullable()!);
@@ -1271,11 +1331,14 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
   }
 
   // FEATURE_2612_04 / D25 · R12: any close reads the detail again.
-  Future<void> _showStaleAlert() async {
+  Future<void> _showStaleAlert({
+    required String title,
+    required String message,
+  }) async {
     await showAppConfirmDialog(
       context,
-      title: '품절 해제',
-      message: kStockStateChangedMessage,
+      title: title,
+      message: message,
       confirmText: '새로 불러오기',
       showCancel: false,
     );
@@ -1558,7 +1621,10 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
 
   Widget _buildHeadButtons(BuildContext context) {
     final masterSoldOut = _master?.stockState == MasterStockState.soldOut;
-    final stockAction = masterSoldOut ? _handleRelease : _handleSoldOut;
+    final saleStopped = _saleStopped;
+    final releasable = masterSoldOut || saleStopped;
+    final stockAction = releasable ? _handleRelease : _handleSoldOut;
+    final stockDisabled = _master == null || _stockBusy || _busy;
     final scheme = Theme.of(context).colorScheme;
     final preview = _syncPreview;
     final inSync = preview?.inSync == true;
@@ -1606,13 +1672,24 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
             onPressed: _stockBusy || _busy ? null : _handleActualStockOn,
             child: const Text('실제 재고로 관리'),
           ),
+        if (saleStopped)
+          Text(
+            kSaleStoppedMessage,
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
         OutlinedButton(
-          onPressed:
-              _master == null || _stockBusy || _busy ? null : stockAction,
+          onPressed: stockDisabled ? null : stockAction,
           child: _stockBusy
               ? const AppBusyLabel('처리 중...')
-              : Text(masterSoldOut ? '품절 해제' : '품절 처리'),
+              : Text(releasable
+                  ? releaseActionLabel(resume: saleStopped)
+                  : '품절 처리'),
         ),
+        if (!saleStopped)
+          OutlinedButton(
+            onPressed: stockDisabled ? null : _handleSaleStop,
+            child: const Text('판매 중지'),
+          ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2103,6 +2180,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
                 isBundle: _isBundle,
               ),
               stockMode: _master?.stockMode,
+              saleStopped: _saleStopped,
             ),
         ],
       ),

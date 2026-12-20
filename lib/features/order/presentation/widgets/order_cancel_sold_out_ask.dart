@@ -18,8 +18,8 @@ bool isSoldOutCancelReason(String platform, String reasonCode) =>
     _soldOutCancelReasons[platform]?.contains(reasonCode) ?? false;
 
 /// R2: after a succeeded sold-out cancel, re-reads the order detail and
-/// asks the master sold-out when the line's master is not sold out yet
-/// (FEATURE_2612_12 / D3 · D5 · D7 · D27).
+/// asks the master sold-out when the line's master is neither sold out nor
+/// stopped (FEATURE_2612_17 / D18) (FEATURE_2612_12 / D3 · D5 · D7 · D27).
 /// ⚠️ Call only after `cancelled` is not empty and
 /// [isSoldOutCancelReason] is true.
 Future<void> askMasterSoldOutAfterCancel(
@@ -41,7 +41,8 @@ Future<void> askMasterSoldOutAfterCancel(
   if (masterId == null) {
     return;
   }
-  if (lineMaster!.masterStockState == 'SOLD_OUT') {
+  final state = lineMaster!.masterStockState;
+  if (state == 'SOLD_OUT' || state == 'STOPPED') {
     return;
   }
   await runOrderCancelSoldOut(context, masterProductId: masterId);

@@ -21,27 +21,32 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 ///   release_confirm_sheet.dart
 ///
 /// Returns `reviveChannelPauses` ([되살리기] = true · [그대로 두기] /
-/// [품절 해제] = false), or `null` when closed. The caller runs E2 or E11.
+/// [품절 해제] · [판매 재개] = false), or `null` when closed. The caller runs
+/// E2 or E11.
 ///
 /// **Usage**:
 /// ```dart
 /// final revive = await showReleaseConfirmSheet(context,
-///     masters: chosen, turnOffActualProducts: false);
+///     masters: chosen, turnOffActualProducts: false, resume: false);
 /// if (revive != null) { /* releaseSoldOut(ids, …: revive) */ }
 /// ```
 ///
 /// ⚠️ [turnOffActualProducts] reads the first master's actual components.
+/// ⚠️ [resume] = stopped masters: the same flow, 「판매 재개」 texts
+///    (FEATURE_2612_17 / D19).
 /// ❌ Do not call E2 / E11 here — the caller saves and handles 409.
 Future<bool?> showReleaseConfirmSheet(
   BuildContext context, {
   required List<MasterProduct> masters,
   required bool turnOffActualProducts,
+  required bool resume,
 }) =>
     showAppSheet<bool>(
       context,
       builder: (_) => ReleaseConfirmSheet(
         masters: masters,
         turnOffActualProducts: turnOffActualProducts,
+        resume: resume,
       ),
     );
 
@@ -50,9 +55,13 @@ class ReleaseConfirmSheet extends StatefulWidget {
   final List<MasterProduct> masters;
   final bool turnOffActualProducts;
 
+  /// FEATURE_2612_17 / D19: the masters are stopped (sale resume texts).
+  final bool resume;
+
   const ReleaseConfirmSheet({
     required this.masters,
     required this.turnOffActualProducts,
+    required this.resume,
     super.key,
   });
 
@@ -115,11 +124,11 @@ class _ReleaseConfirmSheetState extends State<ReleaseConfirmSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
           child: Text(
-            '품절 해제',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            releaseActionLabel(resume: widget.resume),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
         ),
         Divider(height: 1, color: scheme.outlineVariant),
@@ -130,6 +139,7 @@ class _ReleaseConfirmSheetState extends State<ReleaseConfirmSheet> {
               Text(releaseConfirmMessage(
                 widget.masters,
                 turnOffActualProducts: widget.turnOffActualProducts,
+                resume: widget.resume,
               )),
               if (_isLoading) ...[
                 const SizedBox(height: 16),
@@ -179,7 +189,7 @@ class _ReleaseConfirmSheetState extends State<ReleaseConfirmSheet> {
                   onPressed: _isLoading
                       ? null
                       : () => Navigator.of(context).pop(false),
-                  child: const Text('품절 해제'),
+                  child: Text(releaseActionLabel(resume: widget.resume)),
                 )
               else ...[
                 OutlinedButton(

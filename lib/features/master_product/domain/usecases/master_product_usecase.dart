@@ -561,6 +561,18 @@ class MasterProductUseCase {
           List<int> masterIds) =>
       repository.releasePreview(masterIds);
 
+  /// FEATURE_2612_17 / D3
+  Future<Either<Failure, List<MasterStockResult>>> stopSale(
+          List<int> masterIds) =>
+      repository.stopSale(masterIds);
+
+  /// FEATURE_2612_17 / D5
+  Future<Either<Failure, List<MasterStockResult>>> resumeSale(
+          List<int> masterIds,
+          {required bool reviveChannelPauses}) =>
+      repository.resumeSale(masterIds,
+          reviveChannelPauses: reviveChannelPauses);
+
   /// FEATURE_2612_03 E6 (FEATURE_2612_13: no body)
   Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
           int id, int listingId) =>
@@ -592,10 +604,13 @@ class MasterProductUseCase {
   /// FEATURE_2612_13 E11
   Future<Either<Failure, List<MasterStockResult>>> turnOffActualStock(
           List<int> productIds,
-          {required bool reviveChannelPauses, int? releaseMasterId}) =>
+          {required bool reviveChannelPauses,
+          int? releaseMasterId,
+          MasterStockState? releaseMasterState}) =>
       repository.turnOffActualStock(productIds,
           releaseMasterId: releaseMasterId,
-          reviveChannelPauses: reviveChannelPauses);
+          reviveChannelPauses: reviveChannelPauses,
+          releaseMasterState: releaseMasterState);
 
   /// FEATURE_2612_13 E12
   Future<Either<Failure, ProductActualStock>> getProductActualStock(

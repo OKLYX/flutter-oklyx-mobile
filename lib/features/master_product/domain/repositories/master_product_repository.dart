@@ -424,6 +424,15 @@ abstract class MasterProductRepository {
   /// FEATURE_2612_13 E2P
   Future<Either<Failure, ReleasePreview>> releasePreview(List<int> masterIds);
 
+  /// FEATURE_2612_17 / D3
+  Future<Either<Failure, List<MasterStockResult>>> stopSale(
+      List<int> masterIds);
+
+  /// FEATURE_2612_17 / D5
+  Future<Either<Failure, List<MasterStockResult>>> resumeSale(
+      List<int> masterIds,
+      {required bool reviveChannelPauses});
+
   /// FEATURE_2612_03 E6 (FEATURE_2612_13: no body)
   Future<Either<Failure, MasterStockResult>> releaseChannelSoldOut(
       int id, int listingId);
@@ -449,7 +458,9 @@ abstract class MasterProductRepository {
   /// FEATURE_2612_13 E11
   Future<Either<Failure, List<MasterStockResult>>> turnOffActualStock(
       List<int> productIds,
-      {required bool reviveChannelPauses, int? releaseMasterId});
+      {required bool reviveChannelPauses,
+      int? releaseMasterId,
+      MasterStockState? releaseMasterState});
 
   /// FEATURE_2612_13 E12
   Future<Either<Failure, ProductActualStock>> getProductActualStock(

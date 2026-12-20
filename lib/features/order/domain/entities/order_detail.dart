@@ -170,7 +170,8 @@ class OrderLineMaster {
   final String? unexpandedReason;
 
   /// The master's computed sold-out state `IN_STOCK` · `PARTIAL` ·
-  /// `SOLD_OUT` — null when the line is not linked (FEATURE_2612_12 / D5).
+  /// `SOLD_OUT` · `STOPPED` — null when the line is not linked
+  /// (FEATURE_2612_12 / D5).
   final String? masterStockState;
 
   const OrderLineMaster({
