@@ -157,6 +157,9 @@ class ListingRow extends StatefulWidget {
   /// FEATURE_2612_03: handed to [CellActions] (null = master not loaded).
   final MasterStockMode? stockMode;
 
+  /// FEATURE_2612_17 / D12: the master is stopped (the stock page).
+  final bool saleStopped;
+
   const ListingRow({
     required this.masterId,
     required this.cell,
@@ -178,6 +181,7 @@ class ListingRow extends StatefulWidget {
     required this.hasMasterCategory,
     required this.oneOption,
     required this.stockMode,
+    required this.saleStopped,
     super.key,
   });
 
@@ -485,6 +489,7 @@ class _ListingRowState extends State<ListingRow> {
                       categoryBlocked: categoryBlocked,
                       oneOption: widget.oneOption,
                       stockMode: widget.stockMode,
+                      saleStopped: widget.saleStopped,
                     ),
                   ],
                 ),

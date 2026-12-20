@@ -7,9 +7,9 @@ import '../logic/master_stock_format.dart';
 
 /// Stock badges of one master — FEATURE_2612_03 (web `MasterStockBadges.tsx`).
 ///
-/// **Purpose**: up to three badges in this order — stock mode, sold-out state
-/// (computed by the server from the options and the channels)
-/// and the shortage count (R23).
+/// **Purpose**: up to three badges in this order — stock mode, state (sold
+/// out · partly sold out · stopped) (computed by the server from the options
+/// and the channels) and the shortage count (R23).
 /// The list and detail both use this.
 /// **File**: lib/features/master_product/presentation/widgets/
 /// master_stock_badges.dart
@@ -23,7 +23,7 @@ import '../logic/master_stock_format.dart';
 /// )
 /// ```
 ///
-/// ⚠️ The sold-out state is the one the server computes (FEATURE_2612_16 / D9);
+/// ⚠️ The state is the one the server computes (FEATURE_2612_16 / D9);
 ///    labels come from `master_stock_format.dart`.
 /// ❌ Do not draw the same badges separately on a screen.
 class MasterStockBadges extends StatelessWidget {
@@ -63,6 +63,12 @@ class MasterStockBadges extends StatelessWidget {
             text: '일부 품절',
             background: AppColors.warningSurface,
             foreground: AppColors.warningForeground,
+          ),
+        if (stockState == MasterStockState.stopped)
+          const _Badge(
+            text: '판매 중지',
+            background: AppColors.gray200,
+            foreground: AppColors.textSecondary,
           ),
         if (shortage != null)
           _Badge(

@@ -140,6 +140,7 @@ const List<MasterStockState?> kStockTabs = [
   MasterStockState.inStock,
   MasterStockState.partial,
   MasterStockState.soldOut,
+  MasterStockState.stopped,
 ];
 
 /// FEATURE_2612_04 / D13: tab text — 「전체 (12)」 once counts are read,
@@ -150,6 +151,7 @@ String stockTabLabel(MasterStockState? state, MasterStockStateCounts? counts) {
     MasterStockState.inStock => '판매 중',
     MasterStockState.partial => '일부 품절',
     MasterStockState.soldOut => '품절',
+    MasterStockState.stopped => '판매 중지',
   };
   if (counts == null) {
     return name;
@@ -159,20 +161,23 @@ String stockTabLabel(MasterStockState? state, MasterStockStateCounts? counts) {
     MasterStockState.inStock => counts.inStock,
     MasterStockState.partial => counts.partial,
     MasterStockState.soldOut => counts.soldOut,
+    MasterStockState.stopped => counts.stopped,
   };
   return '$name ($count)';
 }
 
 /// FEATURE_2612_13 / D52 (T16): message of the release confirm sheet —
-/// [turnOffActualProducts] counts every master as ALWAYS_STOCKED.
+/// [turnOffActualProducts] counts every master as ALWAYS_STOCKED. [resume] =
+/// the sale resume (FEATURE_2612_17 / D14) — only the first line differs.
 String releaseConfirmMessage(List<MasterProduct> masters,
-    {required bool turnOffActualProducts}) {
+    {required bool turnOffActualProducts, required bool resume}) {
   final actual = turnOffActualProducts
       ? 0
       : masters.where((m) => m.stockMode == MasterStockMode.actual).length;
   final always = masters.length - actual;
-  final buffer =
-      StringBuffer('고른 마스터 ${masters.length}개의 품절을 풀고 마켓에 바로 보냅니다');
+  final buffer = StringBuffer(resume
+      ? '고른 마스터 ${masters.length}개를 다시 팔고 마켓에 바로 보냅니다'
+      : '고른 마스터 ${masters.length}개의 품절을 풀고 마켓에 바로 보냅니다');
   if (always > 0) {
     buffer
       ..write('\n\n• ')
@@ -186,11 +191,32 @@ String releaseConfirmMessage(List<MasterProduct> masters,
   return buffer.toString();
 }
 
-/// FEATURE_2612_04 / D25: the alert after a release refused with 409.
+/// FEATURE_2612_17 / D14: title and button text of a release ([resume] =
+/// the sale resume).
+String releaseActionLabel({required bool resume}) =>
+    resume ? '판매 재개' : '품절 해제';
+
+/// FEATURE_2612_17 / D14: message of the sale-stop confirm sheet.
+String saleStopConfirmMessage(int count) =>
+    '고른 마스터 $count개의 판매를 중지하고 마켓에 재고 0 을 바로 보냅니다. '
+    '[판매 재개] 를 누를 때까지 다시 팔리지 않습니다.';
+
+/// FEATURE_2612_17 / D12: the note of a stopped master.
+const String kSaleStoppedMessage =
+    '판매 중지된 상품입니다. [판매 재개] 를 먼저 누르세요.';
+
+/// FEATURE_2612_17 / D16: the alert after a stop or resume refused with 409.
+const String kSaleStatusChangedMessage =
+    '그 사이 판매 상태가 바뀐 마스터가 있어 아무것도 바꾸지 않았습니다. '
+    '새로 불러온 뒤 다시 골라 주세요.';
+
+/// FEATURE_2612_04 / D25: the alert after a sold-out release refused with 409
+/// (stop and resume = [kSaleStatusChangedMessage]).
 const String kStockStateChangedMessage =
     '그 사이 품절 상태가 바뀐 마스터가 있어 아무것도 바꾸지 않았습니다. 새로 불러온 뒤 다시 골라 주세요.';
 
-/// FEATURE_2612_04 / R5: a release refused because the sold-out state moved.
+/// FEATURE_2612_04 / R5 · FEATURE_2612_17 / D16: a release, stop or resume
+/// refused because the state moved (409).
 bool isStockStateChanged(Failure failure) =>
     failure is ServerFailure && failure.statusCode == 409;
 
@@ -201,12 +227,13 @@ bool channelSoldOut(bool masterSoldOut, List<int?> activeStocks) =>
     masterSoldOut ||
     (activeStocks.isNotEmpty && activeStocks.every((s) => s == 0));
 
-/// FEATURE_2612_13 / D73 · D23: sold-out state text (null = 「판매 중」).
+/// FEATURE_2612_13 / D73 · D23: master state text (null = 「판매 중」).
 String stockStateLabel(MasterStockState? s) => switch (s) {
       null => '판매 중',
       MasterStockState.inStock => '판매 중',
       MasterStockState.partial => '일부 품절',
       MasterStockState.soldOut => '품절',
+      MasterStockState.stopped => '판매 중지',
     };
 
 /// FEATURE_2612_13 / D75 (T3): state of a channel option from the server
@@ -250,9 +277,10 @@ String? componentStockText(MasterComponent c) {
       .join(' · ');
 }
 
-/// FEATURE_2612_13 / D48 (T2): the warning above the sold-out confirm —
-/// null when nothing is left.
-String? stockWarningText(List<StockWarningLine> lines) {
+/// FEATURE_2612_13 / D48 (T2): the warning above the sold-out confirm, or
+/// the sale-stop confirm with [saleStop] — null when nothing is left.
+String? stockWarningText(List<StockWarningLine> lines,
+    {bool saleStop = false}) {
   if (lines.isEmpty) {
     return null;
   }
@@ -262,7 +290,8 @@ String? stockWarningText(List<StockWarningLine> lines) {
         ? '${l.productName} ${l.unitStock}개'
         : '${l.productName} ($seller) ${l.unitStock}개';
   }).join(' · ');
-  return '재고가 남아 있습니다 — $parts 그래도 품절할까요?';
+  final question = saleStop ? '그래도 판매를 중지할까요?' : '그래도 품절할까요?';
+  return '재고가 남아 있습니다 — $parts $question';
 }
 
 /// FEATURE_2612_13 / D67 (T5): the revive question — null when no channel
