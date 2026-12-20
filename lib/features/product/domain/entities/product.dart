@@ -20,6 +20,9 @@ class Product extends Equatable {
   final String? description;
   final String? name;
   final String? imageUrl;
+  /// Stock of every seller summed (undecided included, may be negative) —
+  /// only the product list sends it; null is shown as 「-」 (FEATURE_2612_14).
+  final int? totalOnHand;
   final bool active;
   final String createdDate;
   final String modifiedDate;
@@ -41,6 +44,7 @@ class Product extends Equatable {
     this.description,
     this.name,
     this.imageUrl,
+    this.totalOnHand,
     required this.active,
     required this.createdDate,
     required this.modifiedDate,
@@ -64,6 +68,7 @@ class Product extends Equatable {
     description,
     name,
     imageUrl,
+    totalOnHand,
     active,
     createdDate,
     modifiedDate,

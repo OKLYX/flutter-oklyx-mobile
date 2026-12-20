@@ -290,6 +290,18 @@ class _ProductCardState extends State<_ProductCard> {
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
+                    if (widget.product.price != null)
+                      const SizedBox(height: 4),
+                    Text(
+                      '재고: ${widget.product.totalOnHand ?? '-'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: (widget.product.totalOnHand ?? 0) < 0
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
                   ],
                 ),
               ),
