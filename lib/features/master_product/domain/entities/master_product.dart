@@ -143,8 +143,14 @@ class MasterProduct {
   final MasterStockMode stockMode;
   final int shortageUnits;
 
-  /// FEATURE_2612_13 / D73: the stored sold-out state (null = no options).
+  /// FEATURE_2612_16 / D9: the sold-out state the server computes from the
+  /// stored column and the channels.
   final MasterStockState? stockState;
+
+  /// FEATURE_2612_16 / D6: channels of a PARTIAL master with a sold-out option
+  /// (master list only; empty elsewhere).
+  final List<SoldOutChannelLine> soldOutChannels;
+
   /// FEATURE_2612_12 / D30: marketplace account ids with a seller cancel the
   /// order sync has not read yet (master detail read only; empty elsewhere).
   final List<int> cancelRequestedAccountIds;
@@ -167,6 +173,7 @@ class MasterProduct {
     this.stockMode = MasterStockMode.alwaysStocked,
     this.shortageUnits = 0,
     this.stockState,
+    this.soldOutChannels = const [],
     this.cancelRequestedAccountIds = const [],
   });
 }
@@ -305,6 +312,24 @@ class ChannelPauseLine {
     required this.listingId,
     required this.sellerName,
     required this.platform,
+  });
+}
+
+/// FEATURE_2612_16 / D6 — a channel with at least one sold-out option; both
+/// counts cover active options only.
+class SoldOutChannelLine {
+  final int listingId;
+  final String platform;
+  final String sellerName;
+  final int optionCount;
+  final int soldOutOptionCount;
+
+  const SoldOutChannelLine({
+    required this.listingId,
+    required this.platform,
+    required this.sellerName,
+    required this.optionCount,
+    required this.soldOutOptionCount,
   });
 }
 

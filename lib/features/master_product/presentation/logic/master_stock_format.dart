@@ -277,6 +277,19 @@ String? channelPauseQuestion(List<ChannelPauseLine> lines) {
   return '그 전부터 정지돼 있던 판매채널($names)도 되살릴까요?';
 }
 
+/// FEATURE_2612_16 / D6: the sold-out channels of a list row — null when there
+/// is none (web soldOutChannelsText).
+String? soldOutChannelsText(List<SoldOutChannelLine> lines) {
+  if (lines.isEmpty) {
+    return null;
+  }
+  final channels = lines
+      .map((l) => '${platformName(l.platform)} · ${l.sellerName} '
+          '(옵션 ${l.optionCount}개 중 ${l.soldOutOptionCount}개)')
+      .join(', ');
+  return '품절 채널: $channels';
+}
+
 /// FEATURE_2612_13 / D66 (T6): the question of the resume dialog.
 String pausedOptionsQuestion(List<PausedOptionView> options) {
   final names = options
