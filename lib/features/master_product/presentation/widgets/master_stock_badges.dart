@@ -8,8 +8,9 @@ import '../logic/master_stock_format.dart';
 /// Stock badges of one master — FEATURE_2612_03 (web `MasterStockBadges.tsx`).
 ///
 /// **Purpose**: up to three badges in this order — stock mode, state (sold
-/// out · partly sold out · stopped) (computed by the server from the options
-/// and the channels) and the shortage count (R23).
+/// out · partly sold out · stopped) and the shortage count (R23). The server
+/// computes the state: stopped first (a person set it, FEATURE_2612_17 / D8),
+/// else from the options and the channels.
 /// The list and detail both use this.
 /// **File**: lib/features/master_product/presentation/widgets/
 /// master_stock_badges.dart

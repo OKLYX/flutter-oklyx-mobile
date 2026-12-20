@@ -22,7 +22,7 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 ///
 /// Returns `reviveChannelPauses` ([되살리기] = true · [그대로 두기] /
 /// [품절 해제] · [판매 재개] = false), or `null` when closed. The caller runs
-/// E2 or E11.
+/// E2, the sale resume ([resume]) or E11.
 ///
 /// **Usage**:
 /// ```dart
@@ -34,7 +34,8 @@ import 'package:flutter_oklyn_mobile/shared/widgets/app_sheet.dart';
 /// ⚠️ [turnOffActualProducts] reads the first master's actual components.
 /// ⚠️ [resume] = stopped masters: the same flow, 「판매 재개」 texts
 ///    (FEATURE_2612_17 / D19).
-/// ❌ Do not call E2 / E11 here — the caller saves and handles 409.
+/// ❌ Do not call E2 / the sale resume / E11 here — the caller saves and
+///    handles 409.
 Future<bool?> showReleaseConfirmSheet(
   BuildContext context, {
   required List<MasterProduct> masters,
