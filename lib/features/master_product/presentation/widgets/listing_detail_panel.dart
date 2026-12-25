@@ -28,6 +28,29 @@ const Map<String, String> _optionLinkUnsupportedReasons = {
 };
 const String _optionIdPendingHint = '승인 후 부여';
 
+// Tag texts (FEATURE_2612_18 / D6 · D7 · D10 · D11 · D13 · D15 · D16).
+const String _tagLoadingText =
+    '태그 확인 중';
+const String _tagUnreadText =
+    '태그를 읽지 못했습니다';
+const String _tagNotAcceptedSummary =
+    '태그 안 받는 마켓';
+const String _tagNotAcceptedNotice =
+    '이 마켓은 검색 태그를 받지 않습니다.';
+const String _tagLockedSummary =
+    '태그는 판매자센터에서 관리';
+const String _tagLockedNotice =
+    '롯데ON은 처음 올릴 때만 태그를 보냅니다. 올린 뒤에는 판매자센터에서 고쳐 주세요.';
+const String _tagEditHint =
+    '마스터 태그는 자동으로 함께 보냅니다. 이 상품에만 더할 태그를 넣으세요.';
+const String _tagMarketNote =
+    '마스터 태그는 붙지 않습니다.';
+const String _tagMarketEditHint =
+    '마켓에서 가져온 태그를 고칩니다. 마스터 태그는 붙지 않습니다.';
+
+/// What the tag block shows (FEATURE_2612_18 / D20).
+enum _TagKind { loading, unread, notAccepted, locked, market, merged }
+
 /// Why an option already on the market cannot be switched off (approved
 /// market options are never physically deleted — the backend answers 400).
 const String kMarketOptionLockReason = '마켓에 등록된 옵션은 뺄 수 없습니다.';
@@ -110,7 +133,10 @@ class ListingOptionView {
 ///   option ID on a market listing shows [마켓 옵션 연결] — disabled with an ⓘ
 ///   reason on an 11st or ESM listing (FEATURE_2610_13 / D128 · D130 ·
 ///   FEATURE_2610_26 / D41).
-/// - Tags: raw channel tags (current value from the matrix, no extra call).
+/// - Tags (FEATURE_2612_18 / D3 · D20): the fold line counts the tags the
+///   market gets; unfolded = master tags · channel tags ([수정]) · tags to send
+///   · tags cut by the limit. All values come from the server ([gen]) — never
+///   merged or cut here.
 /// - Margin (FEATURE_2610_27 / D1 · D7 · D10 · D11): a 「마진:」 line on every
 ///   option card. Asked once when this panel opens and again whenever a save
 ///   changes a price — never from the market (D13). Tapping it (「▸」 closed ·
@@ -125,7 +151,15 @@ class ListingDetailPanel extends StatefulWidget {
 
   /// FEATURE_2611_11 / D24: true = [registrationName] is the automatic name.
   final bool registrationNameAuto;
-  final List<String> tags;
+
+  /// Server values of this listing; null = still loading or failed.
+  final GeneratedProduct? gen;
+
+  /// `false` = still loading.
+  final bool genLoaded;
+
+  /// The listing sends the tags taken from the market (no master tags).
+  final bool usesMarketTags;
 
   /// The listing is on a market (has a product ID) (2609_74/D13).
   final bool onMarket;
@@ -150,7 +184,9 @@ class ListingDetailPanel extends StatefulWidget {
     required this.name,
     required this.registrationName,
     required this.registrationNameAuto,
-    required this.tags,
+    required this.gen,
+    required this.genLoaded,
+    required this.usesMarketTags,
     required this.onMarket,
     required this.platform,
     required this.options,
@@ -205,7 +241,6 @@ class _ListingDetailPanelState extends State<ListingDetailPanel> {
   void initState() {
     super.initState();
     _nameDraft = widget.name;
-    _tagsDraft = widget.tags;
     unawaited(_loadMargins());
   }
 
@@ -362,7 +397,7 @@ class _ListingDetailPanelState extends State<ListingDetailPanel> {
   }
 
   void _startEditTags() => setState(() {
-        _tagsDraft = widget.tags;
+        _tagsDraft = widget.gen?.tags ?? const [];
         _tagsError = '';
         _isEditingTags = true;
       });
@@ -829,12 +864,14 @@ class _ListingDetailPanelState extends State<ListingDetailPanel> {
                 color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 4),
-              Text(
-                '태그 ${widget.tags.length}개 · 이미지 · 상세페이지',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: scheme.onSurfaceVariant,
+              Flexible(
+                child: Text(
+                  '$_tagSummary · 이미지 · 상세페이지',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -872,56 +909,215 @@ class _ListingDetailPanelState extends State<ListingDetailPanel> {
     );
   }
 
+  /// The tag state — the first match wins (FEATURE_2612_18 / D20).
+  _TagKind get _tagKind {
+    final gen = widget.gen;
+    if (!widget.genLoaded) {
+      return _TagKind.loading;
+    }
+    if (gen == null || gen.sentTags == null) {
+      return _TagKind.unread;
+    }
+    if (gen.tagLimit == 0) {
+      return _TagKind.notAccepted;
+    }
+    if (gen.tagsLockedOnMarket) {
+      return _TagKind.locked;
+    }
+    return widget.usesMarketTags ? _TagKind.market : _TagKind.merged;
+  }
+
+  /// Tag part of the fold line.
+  String get _tagSummary => switch (_tagKind) {
+        _TagKind.loading => _tagLoadingText,
+        _TagKind.unread => _tagUnreadText,
+        _TagKind.notAccepted => _tagNotAcceptedSummary,
+        _TagKind.locked => _tagLockedSummary,
+        _TagKind.market ||
+        _TagKind.merged =>
+          '태그 ${widget.gen?.sentTags?.length ?? 0}개',
+      };
+
+  Widget _tagEditor(BuildContext context, String hint) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TagChipsInput(
+          tags: _tagsDraft,
+          onChanged: (next) => setState(() => _tagsDraft = next),
+          disabled: _savingTags,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          hint,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: _savingTags ? null : _saveTags,
+              style: _smallOutlined(foreground: AppColors.infoForeground),
+              child:
+                  _savingTags ? const AppBusyLabel('저장 중') : const Text('저장'),
+            ),
+            OutlinedButton(
+              onPressed: _savingTags
+                  ? null
+                  : () => setState(() => _isEditingTags = false),
+              style: _smallOutlined(),
+              child: const Text('취소'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// One titled tag list. [editor] takes the place of the chips and [note].
+  Widget _tagGroup(
+    BuildContext context, {
+    required String title,
+    required List<String> tags,
+    bool faded = false,
+    Widget? action,
+    String? note,
+    Widget? editor,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final mutedStyle = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(title, style: mutedStyle),
+            if (action != null) action,
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (editor != null)
+          editor
+        else ...[
+          if (tags.isEmpty)
+            Text('없음', style: mutedStyle)
+          else
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final tag in tags)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      tag,
+                      style:
+                          faded ? mutedStyle : const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+          if (note != null) Text(note, style: mutedStyle),
+        ],
+      ],
+    );
+  }
+
   Widget _tagsRow(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final tags = widget.tags;
+    final kind = _tagKind;
+    final notice = switch (kind) {
+      _TagKind.loading => _tagLoadingText,
+      _TagKind.unread => _tagUnreadText,
+      _TagKind.notAccepted => _tagNotAcceptedNotice,
+      _TagKind.locked => _tagLockedNotice,
+      _TagKind.market || _TagKind.merged => null,
+    };
+    final isMarket = kind == _TagKind.market;
+    final gen = widget.gen;
+    final tags = gen?.tags ?? const <String>[];
+    final masterTags = gen?.masterTags ?? const <String>[];
+    final sentTags = gen?.sentTags ?? const <String>[];
+    final cutTags = gen?.cutTags ?? const <String>[];
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         const _FieldLabel('태그'),
-        if (_isEditingTags) ...[
-          TagChipsInput(
-            tags: _tagsDraft,
-            onChanged: (next) => setState(() => _tagsDraft = next),
-            disabled: _savingTags,
-          ),
-          OutlinedButton(
-            onPressed: _savingTags ? null : _saveTags,
-            style: _smallOutlined(foreground: AppColors.infoForeground),
-            child: _savingTags ? const AppBusyLabel('저장 중') : const Text('저장'),
-          ),
-          OutlinedButton(
-            onPressed: _savingTags
-                ? null
-                : () => setState(() => _isEditingTags = false),
-            style: _smallOutlined(),
-            child: const Text('취소'),
-          ),
-        ] else ...[
-          if (tags.isNotEmpty)
-            for (final tag in tags)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(4),
+        if (notice != null)
+          Text(
+            notice,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!isMarket) ...[
+                _tagGroup(
+                  context,
+                  title: '마스터 태그 ${masterTags.length}개',
+                  tags: masterTags,
                 ),
-                child: Text(tag, style: const TextStyle(fontSize: 12)),
-              )
-          else
-            Text(
-              '없음',
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-            ),
-          OutlinedButton(
-            onPressed: _startEditTags,
-            style: _smallOutlined(),
-            child: const Text('수정'),
+                const SizedBox(height: 8),
+              ],
+              _tagGroup(
+                context,
+                title: isMarket
+                    ? '마켓에서 가져온 태그 ${tags.length}개'
+                    : '채널 추가 ${tags.length}개',
+                tags: tags,
+                action: _isEditingTags
+                    ? null
+                    : OutlinedButton(
+                        onPressed: _startEditTags,
+                        style: _smallOutlined(),
+                        child: const Text('수정'),
+                      ),
+                note: isMarket ? _tagMarketNote : null,
+                editor: _isEditingTags
+                    ? _tagEditor(
+                        context,
+                        isMarket ? _tagMarketEditHint : _tagEditHint,
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 8),
+              _tagGroup(
+                context,
+                title: '마켓에 보낼 태그 ${sentTags.length}개',
+                tags: sentTags,
+              ),
+              if (cutTags.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _tagGroup(
+                  context,
+                  title: '개수 제한(${gen?.tagLimit ?? 0}개)으로 빠지는 태그 '
+                      '${cutTags.length}개',
+                  tags: cutTags,
+                  faded: true,
+                ),
+              ],
+              if (_tagsError.isNotEmpty)
+                Text(
+                  _tagsError,
+                  style: TextStyle(fontSize: 12, color: scheme.error),
+                ),
+            ],
           ),
-        ],
-        if (_tagsError.isNotEmpty)
-          Text(_tagsError, style: TextStyle(fontSize: 12, color: scheme.error)),
       ],
     );
   }

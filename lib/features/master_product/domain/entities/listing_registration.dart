@@ -88,6 +88,13 @@ class GeneratedProduct {
   final String thumbnailSource;
   final Map<String, String> fieldValues;
   final List<String> tags;
+  // FEATURE_2612_18 / D4 · D20: computed by the server — the app never merges
+  // or cuts tags again. [sentTags] null = an old server response = unread.
+  final List<String> masterTags;
+  final List<String>? sentTags;
+  final List<String> cutTags;
+  final int tagLimit;
+  final bool tagsLockedOnMarket;
   final List<OptionPrice> optionPrices;
   final Map<String, String>? shippingOverride;
   final bool? shippingReady;
@@ -103,6 +110,11 @@ class GeneratedProduct {
     required this.fieldValues,
     required this.tags,
     required this.optionPrices,
+    this.masterTags = const [],
+    this.sentTags,
+    this.cutTags = const [],
+    this.tagLimit = 0,
+    this.tagsLockedOnMarket = false,
     this.thumbnailUrl,
     this.detailHtml,
     this.shippingOverride,

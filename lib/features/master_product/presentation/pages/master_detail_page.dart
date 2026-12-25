@@ -256,6 +256,8 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
   // Per-cell generated assets. Missing key = still loading, null = failed.
   Map<int, GeneratedProduct?> _generated = {};
   bool _genLoading = false;
+  // FEATURE_2612_18 / D20: only the latest request lands.
+  int _generatedRequest = 0;
 
   // Accounts whose outbound/return places (an ESM account: its six shipping
   // values · a LotteON account: its three) are unset. Missing key = unknown.
@@ -375,6 +377,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
   }
 
   Future<void> _fetchGenerated(ListingMatrix m) async {
+    final request = ++_generatedRequest;
     final registered =
         m.rows.expand(_rowCellsOf).map((c) => c.productListingId).toList();
     setState(() => _genLoading = true);
@@ -384,7 +387,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
         return MapEntry(lid, result.fold((_) => null, (g) => g));
       }),
     );
-    if (!mounted) {
+    if (!mounted || request != _generatedRequest) {
       return;
     }
     setState(() {
@@ -616,6 +619,16 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
         );
       }
     });
+  }
+
+  // FEATURE_2612_18 / D12: master tags change the tags of the listing rows, so
+  // re-read the cell values only — never call _load() here.
+  void _handleTagsSaved(MasterProduct patched) {
+    _handlePanelSaved(patched);
+    final matrix = _matrix;
+    if (matrix != null) {
+      unawaited(_fetchGenerated(matrix));
+    }
   }
 
   // [옵션 수정] in the option×channel table → 「상품 기본 정보」 + focus.
@@ -2294,7 +2307,7 @@ class _MasterDetailPageState extends State<MasterDetailPage> {
             _StackedBlock(
               title: '등록상품명 · 태그',
               child:
-                  MasterTagsPanel(master: master, onSaved: _handlePanelSaved),
+                  MasterTagsPanel(master: master, onSaved: _handleTagsSaved),
             ),
             const Divider(height: 1),
             MasterRegistrationSuffixPanel(
